@@ -1,6 +1,6 @@
 {
-  "name": "apexbuild-enterprise",
-  "version": "2.0.0",
+  "name": "xxmahdi-build-enterprise",
+  "version": "4.0.0",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"
