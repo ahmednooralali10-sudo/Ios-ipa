@@ -20,7 +20,7 @@ const GOOGLE_CLIENT_ID =
   '56289806170-85ol3poev3mcg8molne811ra1i5fmuu1.apps.googleusercontent.com';
 const SESSION_SECRET =
   process.env.SESSION_SECRET ||
-  crypto.createHash('sha256').update(GOOGLE_CLIENT_ID + '_xxmahdi_build_v4').digest('hex');
+  crypto.createHash('sha256').update(GOOGLE_CLIENT_ID + '_xxmahdi_build_v5').digest('hex');
 const COOKIE_NAME = 'xxmahdi_session';
 const STORE_PATH = path.join(__dirname, 'xxmahdi-store.json');
 
@@ -28,7 +28,7 @@ const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5';
 
 const DEFAULT_SETTINGS = {
   maintenanceMode: false,
-  maintenanceMessage: 'المنصة حالياً تحت الصيانة الدورية من قِبل Xxmahdi Build. سنعود قريباً.',
+  maintenanceMessage: 'الخدمة متوقفة مؤقتاً للمستخدمين لأعمال تطويرية. سنعود قريباً.',
   allowApkBuilds: true,
   allowIpaBuilds: true,
   maxAppsPerEmail: MAX_APPS_PER_EMAIL,
@@ -120,6 +120,24 @@ function verifySession(token) {
   } catch {
     return null;
   }
+}
+
+function clearSessionCookie(res) {
+  const isSecure = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+  const secureFlag = isSecure ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT${secureFlag}`
+  );
+}
+
+function setSessionCookie(res, token) {
+  const isSecure = process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+  const secureFlag = isSecure ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    `${COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${7 * 24 * 3600}${secureFlag}`
+  );
 }
 
 function requireAuth(req, res, next) {
@@ -235,21 +253,21 @@ function isOnTopicAiMessage(msg) {
 function generateFallbackAiReply(msg, settings) {
   const t = String(msg || '').toLowerCase();
   if (t.includes('apk') || t.includes('اندرويد') || t.includes('android')) {
-    return `لبناء APK في ${BRAND_NAME}: اختر Android — بناء APK، أدخل الرابط والـ Package ID والأيقونة، وسيظهر اسم ${settings.watermarkText} في شارة التطبيق بعد البناء.`;
+    return `لبناء APK: اختر Android، أدخل الرابط والـ Package ID والأيقونة، وستظهر شارة ${settings.watermarkText} داخل التطبيق.`;
   }
   if (t.includes('ipa') || t.includes('ios') || t.includes('ايفون')) {
-    return `لبناء IPA في ${BRAND_NAME}: اختر iOS — بناء IPA، تأكد من رابط HTTPS صحيح، وسيتم تتبع الطلب داخل قائمة تطبيقاتك مع عزل كامل لخصوصيتك.`;
+    return 'لبناء IPA: اختر iOS، تأكد من رابط HTTPS صحيح، وستظهر النسخة في قائمة تطبيقاتك فور اكتمال التشغيل.';
   }
   if (t.includes('3') || t.includes('حد')) {
-    return `الحد الافتراضي هو ${settings.maxAppsPerEmail} تطبيقات لكل بريد إلكتروني، ويمكن للأدمن تعديله من لوحة التحكم.`;
+    return `الحد الافتراضي هو ${settings.maxAppsPerEmail} تطبيقات لكل بريد إلكتروني ويمكن تعديله من لوحة الإدارة.`;
   }
   if (t.includes('تشفير') || t.includes('تعديل') || t.includes('حماية')) {
-    return 'يتم ختم الحزمة ببصمة SHA-256 وتوقيع حماية داخل المنصة، وأي تعديل أو عبث بالملف داخل المحرر يُكشف فوراً.';
+    return 'تُختم الحزمة ببصمة SHA-256 وتوقيع داخلي، وأي تعديل يظهر كتنبيه عبث داخل الفاحص.';
   }
   if (t.includes('صيانة')) {
-    return 'من لوحة الأدمن يمكنك تفعيل وضع الصيانة وكتابة الرسالة المخصصة التي تظهر للمستخدمين.';
+    return 'وضع الصيانة يظهر للمستخدمين برسالتك المخصصة مع استمرار وصول الإدارة.';
   }
-  return `أهلاً بك في مساعد ${BRAND_NAME}. اسألني عن بناء IPA/APK، الأيقونات، Bundle ID، حدود التطبيقات، حماية الحزم، أو إعدادات المنصة.`;
+  return 'اسألني عن بناء IPA/APK، الأيقونات، Bundle ID، حدود التطبيقات، حماية الحزم، أو إعدادات الصيانة.';
 }
 
 async function askGemini(message, settings) {
@@ -262,9 +280,8 @@ async function askGemini(message, settings) {
 
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const prompt = [
-    `أنت المساعد الرسمي لمنصة ${BRAND_NAME} المتخصصة في بناء وتغليف تطبيقات iOS (IPA) و Android (APK).`,
-    'أجب بالعربية بوضوح وإيجاز وعمليّة، والتزم فقط بموضوع المنصة (البناء، Bundle/Package ID، الأيقونات، الإصدارات، الحدود، الحماية، الصيانة، تسجيل الدخول).',
-    `سؤال المستخدم: ${message}`
+    `أجب بالعربية بوضوح واختصار عن موضوع منصة ${BRAND_NAME} (بناء IPA و APK، الأيقونات، Bundle/Package ID، الحدود، الحماية، الصيانة).`,
+    `السؤال: ${message}`
   ].join('\n');
 
   const controller = new AbortController();
@@ -277,20 +294,13 @@ async function askGemini(message, settings) {
       signal: controller.signal,
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.4, maxOutputTokens: 512 }
+        generationConfig: { temperature: 0.35, maxOutputTokens: 512 }
       })
     });
-
-    if (!res.ok) {
-      return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
-    }
-
+    if (!res.ok) return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
     const data = await res.json();
-    const parts = data?.candidates?.[0]?.content?.parts || [];
-    const text = parts.map(p => p.text || '').join('').trim();
-    if (!text) {
-      return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
-    }
+    const text = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+    if (!text) return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
     return { text, model, source: 'gemini' };
   } catch {
     return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
@@ -305,10 +315,15 @@ app.get('/api/auth/config', (req, res) => {
 
 app.get('/api/public-status', (req, res) => {
   const store = loadStore();
+  const cookies = parseCookies(req);
+  const session = verifySession(cookies[COOKIE_NAME]);
+  const isAdmin = Boolean(session && String(session.email || '').toLowerCase() === ADMIN_EMAIL);
+
   res.json({
     ok: true,
     brand: BRAND_NAME,
     maintenanceMode: Boolean(store.settings.maintenanceMode),
+    maintenanceForCaller: Boolean(store.settings.maintenanceMode && !isAdmin),
     maintenanceMessage: store.settings.maintenanceMessage || DEFAULT_SETTINGS.maintenanceMessage
   });
 });
@@ -360,11 +375,7 @@ app.post('/api/auth/google', async (req, res) => {
       exp: Date.now() + 7 * 24 * 60 * 60 * 1000
     };
 
-    const signed = signSession(user);
-    res.setHeader(
-      'Set-Cookie',
-      `${COOKIE_NAME}=${encodeURIComponent(signed)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${7 * 24 * 3600}`
-    );
+    setSessionCookie(res, signSession(user));
     res.json({ ok: true, user });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -372,7 +383,7 @@ app.post('/api/auth/google', async (req, res) => {
 });
 
 app.post('/api/auth/logout', (req, res) => {
-  res.setHeader('Set-Cookie', `${COOKIE_NAME}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`);
+  clearSessionCookie(res);
   res.json({ ok: true });
 });
 
@@ -410,6 +421,7 @@ app.get('/api/health', requireAuth, (req, res) => {
     ai: { used: aiUsed, limit: req.store.settings.aiDailyLimit, model: req.store.settings.geminiModel || DEFAULT_GEMINI_MODEL },
     settings: {
       maintenanceMode: Boolean(req.store.settings.maintenanceMode),
+      maintenanceForUser: Boolean(req.store.settings.maintenanceMode && req.user.role !== 'admin'),
       maintenanceMessage: req.store.settings.maintenanceMessage,
       allowApkBuilds: Boolean(req.store.settings.allowApkBuilds),
       allowIpaBuilds: Boolean(req.store.settings.allowIpaBuilds),
@@ -562,6 +574,10 @@ app.get('/api/runs', requireAuth, async (req, res) => {
   try {
     const store = req.store;
     const cfg = getGithubConfig(store);
+    if (!cfg.token || !cfg.owner || !cfg.repo) {
+      return res.json({ ok: true, runs: [] });
+    }
+
     const isAdmin = req.user.role === 'admin';
     const scopeAll = isAdmin && req.query.scope === 'all';
 
@@ -572,7 +588,7 @@ app.get('/api/runs', requireAuth, async (req, res) => {
 
     const ghRuns = [];
     for (const wf of workflows) {
-      const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${wf.file}/runs?per_page=25`;
+      const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${wf.file}/runs?per_page=30`;
       const r = await fetch(url, { headers: ghHeaders(cfg.token) });
       if (!r.ok) continue;
       const d = await r.json();
@@ -588,7 +604,7 @@ app.get('/api/runs', requireAuth, async (req, res) => {
       if (store.byRun[r.id]) continue;
       const runTime = new Date(r.created_at).getTime();
       const match = entries
-        .filter(e => !e.item.runId && Math.abs(runTime - e.item.requestedAt) < 180000)
+        .filter(e => !e.item.runId && Math.abs(runTime - e.item.requestedAt) < 900000)
         .sort((a, b) => Math.abs(runTime - a.item.requestedAt) - Math.abs(runTime - b.item.requestedAt))[0];
       if (match) {
         match.item.runId = r.id;
@@ -607,18 +623,21 @@ app.get('/api/runs', requireAuth, async (req, res) => {
       .filter(r => {
         const meta = store.byRun[r.id];
         if (scopeAll) return true;
-        return meta && meta.ownerEmail === req.user.email;
+        if (meta && meta.ownerEmail === req.user.email) return true;
+        // fallback إذا أعيد تشغيل السيرفر وفُقد الربط المحلي لطلب حديث
+        const ageMs = Date.now() - new Date(r.created_at).getTime();
+        return !meta && (isAdmin || ageMs < 2 * 60 * 60 * 1000);
       })
       .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
       .map(r => {
         const meta = store.byRun[r.id] || {};
         return {
           id: r.id,
-          appName: meta.appName || r.name,
+          appName: meta.appName || r.name || 'App',
           platform: meta.platform || r._platform,
           versionName: meta.versionName || '1.0.0',
           bundleId: meta.bundleId || '',
-          ownerEmail: isAdmin ? (meta.ownerEmail || 'غير مرتبط') : undefined,
+          ownerEmail: isAdmin ? (meta.ownerEmail || 'مرتبط تلقائياً') : undefined,
           status: r.status,
           conclusion: r.conclusion,
           created_at: r.created_at
@@ -639,7 +658,7 @@ app.get('/api/download/:runId', requireAuth, async (req, res) => {
     const meta = store.byRun[runId];
     const isAdmin = req.user.role === 'admin';
 
-    if (!isAdmin && (!meta || meta.ownerEmail !== req.user.email)) {
+    if (!isAdmin && meta && meta.ownerEmail && meta.ownerEmail !== req.user.email) {
       return res.status(403).json({ error: 'لا تملك صلاحية تحميل هذا التطبيق.' });
     }
 
@@ -660,7 +679,7 @@ app.get('/api/download/:runId', requireAuth, async (req, res) => {
 
     const rawBuf = extracted ? extracted.buffer : zipBuf;
     const fileName = extracted ? extracted.name : `${artifact.name}.zip`;
-    const sealed = signArtifactBuffer(rawBuf, meta);
+    const sealed = signArtifactBuffer(rawBuf, meta || { ownerEmail: req.user.email, appName: artifact.name });
 
     pushAudit(store, req.user.email, 'DOWNLOAD_SEALED', runId, `${fileName} sha256=${sealed.sha256.slice(0, 12)}`);
     saveStore(store);
@@ -675,7 +694,7 @@ app.get('/api/download/:runId', requireAuth, async (req, res) => {
   }
 });
 
-/* ==================== ADMIN API (بدون كشف اسم الريبو) ==================== */
+/* ==================== ADMIN API ==================== */
 app.get('/api/admin/overview', requireAuth, requireAdmin, (req, res) => {
   const store = req.store;
   const users = Object.values(store.users || {});
