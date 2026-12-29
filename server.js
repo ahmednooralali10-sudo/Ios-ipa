@@ -1,11 +1,12 @@
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
+const zlib = require('zlib');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '15mb' }));
 
 function getGithubConfig() {
   return {
@@ -28,12 +29,69 @@ function normalizeUrl(raw) {
   return u;
 }
 
+function ghHeaders(token) {
+  return {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'Content-Type': 'application/json'
+  };
+}
+
+// استخراج أول ملف .ipa من داخل أرشيف ZIP بدون مكتبات إضافية (يدعم Store و Deflate)
+function extractIpaFromZipBuffer(zipBuffer) {
+  const EOCD_SIG = 0x06054b50;
+  const CEN_SIG = 0x02014b50;
+  const LOC_SIG = 0x04034b50;
+
+  let eocdOffset = -1;
+  for (let i = zipBuffer.length - 22; i >= Math.max(0, zipBuffer.length - 65557); i--) {
+    if (zipBuffer.readUInt32LE(i) === EOCD_SIG) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) return null;
+
+  const totalEntries = zipBuffer.readUInt16LE(eocdOffset + 10);
+  let cdOffset = zipBuffer.readUInt32LE(eocdOffset + 16);
+
+  for (let i = 0; i < totalEntries; i++) {
+    if (cdOffset + 46 > zipBuffer.length || zipBuffer.readUInt32LE(cdOffset) !== CEN_SIG) break;
+    const method = zipBuffer.readUInt16LE(cdOffset + 10);
+    const compSize = zipBuffer.readUInt32LE(cdOffset + 20);
+    const nameLen = zipBuffer.readUInt16LE(cdOffset + 28);
+    const extraLen = zipBuffer.readUInt16LE(cdOffset + 30);
+    const commentLen = zipBuffer.readUInt16LE(cdOffset + 32);
+    const localHeaderOffset = zipBuffer.readUInt32LE(cdOffset + 42);
+
+    const fileName = zipBuffer.toString('utf8', cdOffset + 46, cdOffset + 46 + nameLen);
+    cdOffset += 46 + nameLen + extraLen + commentLen;
+
+    if (/\.ipa$/i.test(fileName) && !fileName.endsWith('/')) {
+      if (localHeaderOffset + 30 > zipBuffer.length || zipBuffer.readUInt32LE(localHeaderOffset) !== LOC_SIG) {
+        return null;
+      }
+      const locNameLen = zipBuffer.readUInt16LE(localHeaderOffset + 26);
+      const locExtraLen = zipBuffer.readUInt16LE(localHeaderOffset + 28);
+      const dataStart = localHeaderOffset + 30 + locNameLen + locExtraLen;
+      const slice = zipBuffer.subarray(dataStart, dataStart + compSize);
+
+      if (method === 0) return { name: path.basename(fileName), buffer: slice };
+      if (method === 8) return { name: path.basename(fileName), buffer: zlib.inflateRawSync(slice) };
+    }
+  }
+  return null;
+}
+
 app.get('/api/health', (req, res) => {
   const cfg = getGithubConfig();
   res.json({
     ok: true,
     githubConfigured: Boolean(cfg.token && cfg.owner && cfg.repo),
-    repo: cfg.owner && cfg.repo ? `${cfg.owner}/${cfg.repo}` : null
+    repo: cfg.owner && cfg.repo ? `${cfg.owner}/${cfg.repo}` : null,
+    workflow: cfg.workflow,
+    branch: cfg.branch
   });
 });
 
@@ -50,6 +108,11 @@ app.post('/api/build-ipa', async (req, res) => {
     const appName = String(req.body.appName || 'WebApp').replace(/[\\/:*?"<>|]/g, '').trim() || 'WebApp';
     const bundleId = String(req.body.bundleId || 'com.mahdi.webapp').replace(/[^a-zA-Z0-9.-]/g, '').trim() || 'com.mahdi.webapp';
     const platform = String(req.body.platform || 'ios');
+    const iconBase64 = String(req.body.iconBase64 || '').slice(0, 120000);
+
+    if (!sourceUrl) {
+      return res.status(400).json({ error: 'يرجى إدخال رابط موقع صالح.' });
+    }
 
     if (platform !== 'ios') {
       return res.json({
@@ -62,18 +125,14 @@ app.post('/api/build-ipa', async (req, res) => {
     const apiUrl = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${cfg.workflow}/dispatches`;
     const ghRes = await fetch(apiUrl, {
       method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${cfg.token}`,
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'Content-Type': 'application/json'
-      },
+      headers: ghHeaders(cfg.token),
       body: JSON.stringify({
         ref: cfg.branch,
         inputs: {
           app_name: appName,
           bundle_id: bundleId,
-          target_url: sourceUrl
+          target_url: sourceUrl,
+          icon_base64: iconBase64
         }
       })
     });
@@ -88,10 +147,86 @@ app.post('/api/build-ipa', async (req, res) => {
 
     res.json({
       ok: true,
-      message: 'تم إرسال طلب بناء IPA حقيقي إلى GitHub Actions (macOS). يمكنك متابعة الحالة وتحميل الملف من رابط التشغيل.',
-      actionsUrl: `https://github.com/${cfg.owner}/${cfg.repo}/actions/workflows/${cfg.workflow}`,
-      payload: { appName, bundleId, sourceUrl }
+      message: 'تم إرسال طلب البناء إلى السيرفر. يمكنك متابعة الحالة وتحميل IPA من نفس الموقع.',
+      payload: { appName, bundleId, sourceUrl, hasIcon: Boolean(iconBase64) }
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/runs', async (req, res) => {
+  try {
+    const cfg = getGithubConfig();
+    if (!cfg.token || !cfg.owner || !cfg.repo) {
+      return res.status(400).json({ error: 'متغيرات GitHub غير مكتملة.' });
+    }
+
+    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${cfg.workflow}/runs?per_page=10`;
+    const ghRes = await fetch(url, { headers: ghHeaders(cfg.token) });
+    const data = await ghRes.json();
+
+    if (!ghRes.ok) {
+      return res.status(ghRes.status).json({ error: 'فشل جلب سجل التشغيل', details: data });
+    }
+
+    const runs = (data.workflow_runs || []).map(r => ({
+      id: r.id,
+      name: r.name,
+      status: r.status,
+      conclusion: r.conclusion,
+      created_at: r.created_at,
+      html_url: r.html_url
+    }));
+
+    res.json({ ok: true, runs });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+app.get('/api/download-ipa/:runId', async (req, res) => {
+  try {
+    const cfg = getGithubConfig();
+    const runId = String(req.params.runId || '').replace(/[^0-9]/g, '');
+    if (!runId) return res.status(400).json({ error: 'رقم التشغيل غير صالح.' });
+
+    const artRes = await fetch(
+      `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/runs/${runId}/artifacts`,
+      { headers: ghHeaders(cfg.token) }
+    );
+    const artData = await artRes.json();
+    const artifact = (artData.artifacts || []).find(a => !a.expired);
+
+    if (!artifact) {
+      return res.status(404).json({ error: 'لا يوجد ملف IPA جاهز بعد لهذا التشغيل.' });
+    }
+
+    const zipRes = await fetch(artifact.archive_download_url, {
+      headers: {
+        Authorization: `Bearer ${cfg.token}`,
+        Accept: 'application/vnd.github+json'
+      }
+    });
+
+    if (!zipRes.ok) {
+      return res.status(zipRes.status).json({ error: 'فشل تنزيل ملف البناء من المصدر.' });
+    }
+
+    const zipBuf = Buffer.from(await zipRes.arrayBuffer());
+    const extracted = extractIpaFromZipBuffer(zipBuf);
+
+    if (extracted) {
+      const safeName = extracted.name.replace(/[^a-zA-Z0-9._-]/g, '_') || 'App.ipa';
+      res.setHeader('Content-Type', 'application/octet-stream');
+      res.setHeader('Content-Disposition', `attachment; filename="${safeName}"`);
+      return res.send(extracted.buffer);
+    }
+
+    const safeZip = `${artifact.name || 'build'}.zip`.replace(/[^a-zA-Z0-9._-]/g, '_');
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeZip}"`);
+    res.send(zipBuf);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -110,5 +245,5 @@ app.get('*', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`IPA Studio (single-folder) running on port ${PORT}`);
+  console.log(`IPA Studio running on port ${PORT}`);
 });
