@@ -24,6 +24,8 @@ const SESSION_SECRET =
 const COOKIE_NAME = 'xxmahdi_session';
 const STORE_PATH = path.join(__dirname, 'xxmahdi-store.json');
 
+const DEFAULT_GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5';
+
 const DEFAULT_SETTINGS = {
   maintenanceMode: false,
   maintenanceMessage: 'المنصة حالياً تحت الصيانة الدورية من قِبل Xxmahdi Build. سنعود قريباً.',
@@ -31,6 +33,7 @@ const DEFAULT_SETTINGS = {
   allowIpaBuilds: true,
   maxAppsPerEmail: MAX_APPS_PER_EMAIL,
   aiDailyLimit: AI_DAILY_LIMIT,
+  geminiModel: DEFAULT_GEMINI_MODEL,
   watermarkText: BRAND_STAMP,
   defaultBranch: process.env.GITHUB_BRANCH || 'main'
 };
@@ -223,18 +226,19 @@ function isOnTopicAiMessage(msg) {
     'xxmahdi', 'موقع', 'تطبيق', 'ipa', 'apk', 'اندرويد', 'android', 'ios', 'ايفون',
     'بناء', 'build', 'bundle', 'package', 'أيقونة', 'ايقونة', 'icon', 'إصدار', 'اصدار',
     'version', 'صيانة', 'أدمن', 'ادمن', 'admin', 'قوقل', 'google', 'تسجيل', 'تشفير',
-    'حماية', 'تعديل', 'محرر', 'log', 'سجل', 'رابط', 'url', 'webview', 'حد', '3 تطبيقات'
+    'حماية', 'تعديل', 'محرر', 'log', 'سجل', 'رابط', 'url', 'webview', 'حد', '3 تطبيقات',
+    'جيمناي', 'gemini', 'موديل', 'model', 'api', '3.5'
   ];
   return keywords.some(k => t.includes(k));
 }
 
-function generateOnTopicAiReply(msg, settings) {
+function generateFallbackAiReply(msg, settings) {
   const t = String(msg || '').toLowerCase();
   if (t.includes('apk') || t.includes('اندرويد') || t.includes('android')) {
-    return 'لبناء APK في Xxmahdi Build: اختر Android — بناء APK، أدخل الرابط والـ Package ID والأيقونة، وسيظهر اسم ' + settings.watermarkText + ' في شارة التطبيق بعد البناء.';
+    return `لبناء APK في ${BRAND_NAME}: اختر Android — بناء APK، أدخل الرابط والـ Package ID والأيقونة، وسيظهر اسم ${settings.watermarkText} في شارة التطبيق بعد البناء.`;
   }
   if (t.includes('ipa') || t.includes('ios') || t.includes('ايفون')) {
-    return 'لبناء IPA في Xxmahdi Build: اختر iOS — بناء IPA، تأكد من رابط HTTPS صحيح، وسيتم تتبع الطلب داخل قائمة تطبيقاتك مع عزل كامل لخصوصيتك.';
+    return `لبناء IPA في ${BRAND_NAME}: اختر iOS — بناء IPA، تأكد من رابط HTTPS صحيح، وسيتم تتبع الطلب داخل قائمة تطبيقاتك مع عزل كامل لخصوصيتك.`;
   }
   if (t.includes('3') || t.includes('حد')) {
     return `الحد الافتراضي هو ${settings.maxAppsPerEmail} تطبيقات لكل بريد إلكتروني، ويمكن للأدمن تعديله من لوحة التحكم.`;
@@ -245,7 +249,54 @@ function generateOnTopicAiReply(msg, settings) {
   if (t.includes('صيانة')) {
     return 'من لوحة الأدمن يمكنك تفعيل وضع الصيانة وكتابة الرسالة المخصصة التي تظهر للمستخدمين.';
   }
-  return 'أهلاً بك في مساعد ' + BRAND_NAME + '. اسألني عن بناء IPA/APK، الأيقونات، Bundle ID، حدود التطبيقات، حماية الحزم، أو إعدادات المنصة.';
+  return `أهلاً بك في مساعد ${BRAND_NAME}. اسألني عن بناء IPA/APK، الأيقونات، Bundle ID، حدود التطبيقات، حماية الحزم، أو إعدادات المنصة.`;
+}
+
+async function askGemini(message, settings) {
+  const apiKey = process.env.GEMINI_API_KEY || '';
+  const model = (settings && settings.geminiModel) || DEFAULT_GEMINI_MODEL;
+
+  if (!apiKey) {
+    return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
+  }
+
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const prompt = [
+    `أنت المساعد الرسمي لمنصة ${BRAND_NAME} المتخصصة في بناء وتغليف تطبيقات iOS (IPA) و Android (APK).`,
+    'أجب بالعربية بوضوح وإيجاز وعمليّة، والتزم فقط بموضوع المنصة (البناء، Bundle/Package ID، الأيقونات، الإصدارات، الحدود، الحماية، الصيانة، تسجيل الدخول).',
+    `سؤال المستخدم: ${message}`
+  ].join('\n');
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { temperature: 0.4, maxOutputTokens: 512 }
+      })
+    });
+
+    if (!res.ok) {
+      return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
+    }
+
+    const data = await res.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const text = parts.map(p => p.text || '').join('').trim();
+    if (!text) {
+      return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
+    }
+    return { text, model, source: 'gemini' };
+  } catch {
+    return { text: generateFallbackAiReply(message, settings), model, source: 'fallback' };
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 app.get('/api/auth/config', (req, res) => {
@@ -356,7 +407,7 @@ app.get('/api/health', requireAuth, (req, res) => {
     brand: BRAND_NAME,
     engineReady: Boolean(cfg.token && cfg.owner && cfg.repo),
     quota: { used, limit: quota, isAdmin: req.user.role === 'admin' },
-    ai: { used: aiUsed, limit: req.store.settings.aiDailyLimit },
+    ai: { used: aiUsed, limit: req.store.settings.aiDailyLimit, model: req.store.settings.geminiModel || DEFAULT_GEMINI_MODEL },
     settings: {
       maintenanceMode: Boolean(req.store.settings.maintenanceMode),
       maintenanceMessage: req.store.settings.maintenanceMessage,
@@ -367,7 +418,7 @@ app.get('/api/health', requireAuth, (req, res) => {
   });
 });
 
-app.post('/api/ai-chat', requireAuth, (req, res) => {
+app.post('/api/ai-chat', requireAuth, async (req, res) => {
   const store = req.store;
   const email = req.user.email;
   const message = String(req.body.message || '').trim();
@@ -401,13 +452,17 @@ app.post('/api/ai-chat', requireAuth, (req, res) => {
   store.aiUsage[email] = usage;
   saveStore(store);
 
+  const aiResult = await askGemini(message, store.settings);
+
   res.json({
     ok: true,
     outOfScope: false,
     counted: true,
     used: usage.count,
     limit: store.settings.aiDailyLimit,
-    reply: generateOnTopicAiReply(message, store.settings)
+    model: aiResult.model,
+    source: aiResult.source,
+    reply: aiResult.text
   });
 });
 
@@ -671,6 +726,7 @@ app.post('/api/admin/settings', requireAuth, requireAdmin, (req, res) => {
     allowIpaBuilds: Boolean(req.body.allowIpaBuilds),
     maxAppsPerEmail: Math.max(1, Math.min(50, Number(req.body.maxAppsPerEmail || MAX_APPS_PER_EMAIL))),
     aiDailyLimit: Math.max(1, Math.min(200, Number(req.body.aiDailyLimit || AI_DAILY_LIMIT))),
+    geminiModel: String(req.body.geminiModel || store.settings.geminiModel || DEFAULT_GEMINI_MODEL).trim() || DEFAULT_GEMINI_MODEL,
     watermarkText: String(req.body.watermarkText || BRAND_STAMP).trim() || BRAND_STAMP,
     defaultBranch: String(req.body.defaultBranch || store.settings.defaultBranch || 'main').trim() || 'main'
   };
