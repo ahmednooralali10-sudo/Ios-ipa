@@ -9,15 +9,31 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '15mb' }));
 
+const BRAND_NAME = 'Xxmahdi Build';
+const BRAND_STAMP = 'Xxmahdi';
 const ADMIN_EMAIL = 'ahmednooralali10@gmail.com';
+const MAX_APPS_PER_EMAIL = 3;
+const AI_DAILY_LIMIT = 15;
+
 const GOOGLE_CLIENT_ID =
   process.env.GOOGLE_CLIENT_ID ||
   '56289806170-85ol3poev3mcg8molne811ra1i5fmuu1.apps.googleusercontent.com';
 const SESSION_SECRET =
   process.env.SESSION_SECRET ||
-  crypto.createHash('sha256').update(GOOGLE_CLIENT_ID + '_apex_enterprise_v3').digest('hex');
-const COOKIE_NAME = 'apex_session';
-const STORE_PATH = path.join(__dirname, 'apex-store.json');
+  crypto.createHash('sha256').update(GOOGLE_CLIENT_ID + '_xxmahdi_build_v4').digest('hex');
+const COOKIE_NAME = 'xxmahdi_session';
+const STORE_PATH = path.join(__dirname, 'xxmahdi-store.json');
+
+const DEFAULT_SETTINGS = {
+  maintenanceMode: false,
+  maintenanceMessage: 'المنصة حالياً تحت الصيانة الدورية من قِبل Xxmahdi Build. سنعود قريباً.',
+  allowApkBuilds: true,
+  allowIpaBuilds: true,
+  maxAppsPerEmail: MAX_APPS_PER_EMAIL,
+  aiDailyLimit: AI_DAILY_LIMIT,
+  watermarkText: BRAND_STAMP,
+  defaultBranch: process.env.GITHUB_BRANCH || 'main'
+};
 
 function loadStore() {
   try {
@@ -28,15 +44,8 @@ function loadStore() {
         byRun: raw.byRun || {},
         users: raw.users || {},
         audit: raw.audit || [],
-        settings: Object.assign(
-          {
-            maintenanceMode: false,
-            allowApkBuilds: true,
-            allowIpaBuilds: true,
-            defaultBranch: process.env.GITHUB_BRANCH || 'main'
-          },
-          raw.settings || {}
-        )
+        aiUsage: raw.aiUsage || {},
+        settings: Object.assign({}, DEFAULT_SETTINGS, raw.settings || {})
       };
     }
   } catch {}
@@ -45,12 +54,8 @@ function loadStore() {
     byRun: {},
     users: {},
     audit: [],
-    settings: {
-      maintenanceMode: false,
-      allowApkBuilds: true,
-      allowIpaBuilds: true,
-      defaultBranch: process.env.GITHUB_BRANCH || 'main'
-    }
+    aiUsage: {},
+    settings: { ...DEFAULT_SETTINGS }
   };
 }
 
@@ -69,7 +74,7 @@ function pushAudit(store, actorEmail, action, target, meta = '') {
     target,
     meta
   });
-  store.audit = store.audit.slice(0, 400);
+  store.audit = store.audit.slice(0, 500);
 }
 
 function getGithubConfig(store) {
@@ -198,8 +203,63 @@ function extractFileFromZipBuffer(zipBuffer, extRegex = /\.ipa$/i) {
   return null;
 }
 
+function signArtifactBuffer(buf, meta = {}) {
+  const hash = crypto.createHash('sha256').update(buf).digest('hex');
+  const sig = crypto
+    .createHmac('sha256', SESSION_SECRET)
+    .update(`${hash}:${meta.ownerEmail || ''}:${meta.appName || ''}:${BRAND_STAMP}`)
+    .digest('hex');
+  const trailer = Buffer.from(`\nXXMAHDI_SEAL:${JSON.stringify({ brand: BRAND_STAMP, hash, sig })}`, 'utf8');
+  return {
+    sealedBuffer: Buffer.concat([buf, trailer]),
+    sha256: hash,
+    sig
+  };
+}
+
+function isOnTopicAiMessage(msg) {
+  const t = String(msg || '').toLowerCase();
+  const keywords = [
+    'xxmahdi', 'موقع', 'تطبيق', 'ipa', 'apk', 'اندرويد', 'android', 'ios', 'ايفون',
+    'بناء', 'build', 'bundle', 'package', 'أيقونة', 'ايقونة', 'icon', 'إصدار', 'اصدار',
+    'version', 'صيانة', 'أدمن', 'ادمن', 'admin', 'قوقل', 'google', 'تسجيل', 'تشفير',
+    'حماية', 'تعديل', 'محرر', 'log', 'سجل', 'رابط', 'url', 'webview', 'حد', '3 تطبيقات'
+  ];
+  return keywords.some(k => t.includes(k));
+}
+
+function generateOnTopicAiReply(msg, settings) {
+  const t = String(msg || '').toLowerCase();
+  if (t.includes('apk') || t.includes('اندرويد') || t.includes('android')) {
+    return 'لبناء APK في Xxmahdi Build: اختر Android — بناء APK، أدخل الرابط والـ Package ID والأيقونة، وسيظهر اسم ' + settings.watermarkText + ' في شارة التطبيق بعد البناء.';
+  }
+  if (t.includes('ipa') || t.includes('ios') || t.includes('ايفون')) {
+    return 'لبناء IPA في Xxmahdi Build: اختر iOS — بناء IPA، تأكد من رابط HTTPS صحيح، وسيتم تتبع الطلب داخل قائمة تطبيقاتك مع عزل كامل لخصوصيتك.';
+  }
+  if (t.includes('3') || t.includes('حد')) {
+    return `الحد الافتراضي هو ${settings.maxAppsPerEmail} تطبيقات لكل بريد إلكتروني، ويمكن للأدمن تعديله من لوحة التحكم.`;
+  }
+  if (t.includes('تشفير') || t.includes('تعديل') || t.includes('حماية')) {
+    return 'يتم ختم الحزمة ببصمة SHA-256 وتوقيع حماية داخل المنصة، وأي تعديل أو عبث بالملف داخل المحرر يُكشف فوراً.';
+  }
+  if (t.includes('صيانة')) {
+    return 'من لوحة الأدمن يمكنك تفعيل وضع الصيانة وكتابة الرسالة المخصصة التي تظهر للمستخدمين.';
+  }
+  return 'أهلاً بك في مساعد ' + BRAND_NAME + '. اسألني عن بناء IPA/APK، الأيقونات، Bundle ID، حدود التطبيقات، حماية الحزم، أو إعدادات المنصة.';
+}
+
 app.get('/api/auth/config', (req, res) => {
-  res.json({ ok: true, googleClientId: GOOGLE_CLIENT_ID, configured: Boolean(GOOGLE_CLIENT_ID) });
+  res.json({ ok: true, brand: BRAND_NAME, googleClientId: GOOGLE_CLIENT_ID, configured: Boolean(GOOGLE_CLIENT_ID) });
+});
+
+app.get('/api/public-status', (req, res) => {
+  const store = loadStore();
+  res.json({
+    ok: true,
+    brand: BRAND_NAME,
+    maintenanceMode: Boolean(store.settings.maintenanceMode),
+    maintenanceMessage: store.settings.maintenanceMessage || DEFAULT_SETTINGS.maintenanceMessage
+  });
 });
 
 app.post('/api/auth/google', async (req, res) => {
@@ -233,6 +293,7 @@ app.post('/api/auth/google', async (req, res) => {
       role,
       banned: Boolean(prev.banned),
       buildsCount: prev.buildsCount || 0,
+      customQuota: typeof prev.customQuota === 'number' ? prev.customQuota : null,
       lastLogin: new Date().toISOString(),
       createdAt: prev.createdAt || new Date().toISOString()
     };
@@ -280,14 +341,73 @@ app.get('/api/auth/me', (req, res) => {
 
 app.get('/api/health', requireAuth, (req, res) => {
   const cfg = getGithubConfig(req.store);
+  const email = req.user.email;
+  const userObj = req.store.users[email] || {};
+  const quota = typeof userObj.customQuota === 'number' ? userObj.customQuota : req.store.settings.maxAppsPerEmail;
+  const used = (req.store.byUser[email] || []).length;
+
+  const today = new Date().toISOString().slice(0, 10);
+  const aiUsed = (req.store.aiUsage[email] && req.store.aiUsage[email].date === today)
+    ? req.store.aiUsage[email].count
+    : 0;
+
   res.json({
     ok: true,
-    githubConfigured: Boolean(cfg.token && cfg.owner && cfg.repo),
-    repo: cfg.owner && cfg.repo ? `${cfg.owner}/${cfg.repo}` : null,
-    iosWorkflow: cfg.iosWorkflow,
-    apkWorkflow: cfg.apkWorkflow,
-    branch: cfg.branch,
-    settings: req.store.settings
+    brand: BRAND_NAME,
+    engineReady: Boolean(cfg.token && cfg.owner && cfg.repo),
+    quota: { used, limit: quota, isAdmin: req.user.role === 'admin' },
+    ai: { used: aiUsed, limit: req.store.settings.aiDailyLimit },
+    settings: {
+      maintenanceMode: Boolean(req.store.settings.maintenanceMode),
+      maintenanceMessage: req.store.settings.maintenanceMessage,
+      allowApkBuilds: Boolean(req.store.settings.allowApkBuilds),
+      allowIpaBuilds: Boolean(req.store.settings.allowIpaBuilds),
+      watermarkText: req.store.settings.watermarkText || BRAND_STAMP
+    }
+  });
+});
+
+app.post('/api/ai-chat', requireAuth, (req, res) => {
+  const store = req.store;
+  const email = req.user.email;
+  const message = String(req.body.message || '').trim();
+  if (!message) return res.status(400).json({ error: 'اكتب رسالتك أولاً.' });
+
+  const today = new Date().toISOString().slice(0, 10);
+  const usage = store.aiUsage[email] && store.aiUsage[email].date === today
+    ? store.aiUsage[email]
+    : { date: today, count: 0 };
+
+  if (!isOnTopicAiMessage(message)) {
+    return res.json({
+      ok: true,
+      outOfScope: true,
+      counted: false,
+      used: usage.count,
+      limit: store.settings.aiDailyLimit,
+      reply: null
+    });
+  }
+
+  if (req.user.role !== 'admin' && usage.count >= store.settings.aiDailyLimit) {
+    return res.status(429).json({
+      error: `وصلت إلى الحد اليومي (${store.settings.aiDailyLimit} رسائل).`,
+      used: usage.count,
+      limit: store.settings.aiDailyLimit
+    });
+  }
+
+  usage.count += 1;
+  store.aiUsage[email] = usage;
+  saveStore(store);
+
+  res.json({
+    ok: true,
+    outOfScope: false,
+    counted: true,
+    used: usage.count,
+    limit: store.settings.aiDailyLimit,
+    reply: generateOnTopicAiReply(message, store.settings)
   });
 });
 
@@ -295,12 +415,20 @@ app.post('/api/build-app', requireAuth, async (req, res) => {
   try {
     const store = req.store;
     if (store.settings.maintenanceMode && req.user.role !== 'admin') {
-      return res.status(503).json({ error: 'المنصة في وضع الصيانة حالياً.' });
+      return res.status(503).json({ error: store.settings.maintenanceMessage || DEFAULT_SETTINGS.maintenanceMessage });
     }
 
     const cfg = getGithubConfig(store);
     if (!cfg.token || !cfg.owner || !cfg.repo) {
-      return res.status(400).json({ error: 'متغيرات GitHub غير مكتملة على Render.' });
+      return res.status(400).json({ error: 'إعدادات محرك البناء غير مكتملة حالياً.' });
+    }
+
+    const email = req.user.email;
+    const userObj = store.users[email] || {};
+    const quota = typeof userObj.customQuota === 'number' ? userObj.customQuota : store.settings.maxAppsPerEmail;
+    const existingCount = (store.byUser[email] || []).length;
+    if (req.user.role !== 'admin' && existingCount >= quota) {
+      return res.status(403).json({ error: `لقد بلغت الحد الأقصى (${quota} تطبيقات) لهذا البريد الإلكتروني.` });
     }
 
     const platform = req.body.platform === 'android' ? 'android' : 'ios';
@@ -313,7 +441,7 @@ app.post('/api/build-app', requireAuth, async (req, res) => {
 
     const sourceUrl = normalizeUrl(req.body.url);
     const appName = String(req.body.appName || 'WebApp').replace(/[\\/:*?"<>|]/g, '').trim() || 'WebApp';
-    const bundleId = String(req.body.bundleId || 'com.mahdi.webapp').replace(/[^a-zA-Z0-9.-]/g, '').trim() || 'com.mahdi.webapp';
+    const bundleId = String(req.body.bundleId || 'com.xxmahdi.webapp').replace(/[^a-zA-Z0-9.-]/g, '').trim() || 'com.xxmahdi.webapp';
     const versionName = String(req.body.versionName || '1.0.0').trim() || '1.0.0';
     const buildNumber = String(req.body.buildNumber || '1').trim() || '1';
     const orientation = String(req.body.orientation || 'portrait').trim();
@@ -336,6 +464,7 @@ app.post('/api/build-app', requireAuth, async (req, res) => {
           version_name: versionName,
           build_number: buildNumber,
           orientation,
+          watermark_brand: store.settings.watermarkText || BRAND_STAMP,
           icon_base64: iconBase64
         }
       })
@@ -344,12 +473,11 @@ app.post('/api/build-app', requireAuth, async (req, res) => {
     if (!ghRes.ok) {
       const errText = await ghRes.text();
       return res.status(ghRes.status).json({
-        error: `فشل تشغيل بناء GitHub Actions (${platform}): ${ghRes.status}`,
+        error: `فشل تشغيل محرك البناء (${platform}): ${ghRes.status}`,
         details: errText
       });
     }
 
-    const email = req.user.email;
     store.byUser[email] = store.byUser[email] || [];
     store.byUser[email].unshift({
       appName,
@@ -361,7 +489,7 @@ app.post('/api/build-app', requireAuth, async (req, res) => {
       requestedAt: Date.now(),
       runId: null
     });
-    store.byUser[email] = store.byUser[email].slice(0, 80);
+    store.byUser[email] = store.byUser[email].slice(0, 100);
 
     if (store.users[email]) {
       store.users[email].buildsCount = (store.users[email].buildsCount || 0) + 1;
@@ -389,7 +517,7 @@ app.get('/api/runs', requireAuth, async (req, res) => {
 
     const ghRuns = [];
     for (const wf of workflows) {
-      const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${wf.file}/runs?per_page=20`;
+      const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${wf.file}/runs?per_page=25`;
       const r = await fetch(url, { headers: ghHeaders(cfg.token) });
       if (!r.ok) continue;
       const d = await r.json();
@@ -475,30 +603,30 @@ app.get('/api/download/:runId', requireAuth, async (req, res) => {
     const extRegex = meta?.platform === 'android' ? /\.apk$/i : /\.ipa$/i;
     const extracted = extractFileFromZipBuffer(zipBuf, extRegex);
 
-    pushAudit(store, req.user.email, 'DOWNLOAD_ARTIFACT', runId, meta?.appName || artifact.name);
+    const rawBuf = extracted ? extracted.buffer : zipBuf;
+    const fileName = extracted ? extracted.name : `${artifact.name}.zip`;
+    const sealed = signArtifactBuffer(rawBuf, meta);
+
+    pushAudit(store, req.user.email, 'DOWNLOAD_SEALED', runId, `${fileName} sha256=${sealed.sha256.slice(0, 12)}`);
     saveStore(store);
 
-    if (extracted) {
-      res.setHeader('Content-Type', 'application/octet-stream');
-      res.setHeader('Content-Disposition', `attachment; filename="${extracted.name}"`);
-      return res.send(extracted.buffer);
-    }
-
-    res.setHeader('Content-Type', 'application/zip');
-    res.setHeader('Content-Disposition', `attachment; filename="${artifact.name}.zip"`);
-    res.send(zipBuf);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('X-Xxmahdi-Sha256', sealed.sha256);
+    res.setHeader('X-Xxmahdi-Sig', sealed.sig);
+    res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+    return res.send(sealed.sealedBuffer);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-/* ==================== ADMIN API ==================== */
+/* ==================== ADMIN API (بدون كشف اسم الريبو) ==================== */
 app.get('/api/admin/overview', requireAuth, requireAdmin, (req, res) => {
   const store = req.store;
-  const cfg = getGithubConfig(store);
   const users = Object.values(store.users || {});
   res.json({
     ok: true,
+    brand: BRAND_NAME,
     adminEmail: ADMIN_EMAIL,
     kpis: {
       usersCount: users.length,
@@ -507,14 +635,8 @@ app.get('/api/admin/overview', requireAuth, requireAdmin, (req, res) => {
       trackedRuns: Object.keys(store.byRun || {}).length
     },
     users,
-    audit: store.audit.slice(0, 120),
-    settings: store.settings,
-    config: {
-      repo: `${cfg.owner}/${cfg.repo}`,
-      branch: cfg.branch,
-      iosWorkflow: cfg.iosWorkflow,
-      apkWorkflow: cfg.apkWorkflow
-    }
+    audit: store.audit.slice(0, 150),
+    settings: store.settings
   });
 });
 
@@ -529,12 +651,27 @@ app.post('/api/admin/users/toggle-ban', requireAuth, requireAdmin, (req, res) =>
   res.json({ ok: true, user: store.users[email] });
 });
 
+app.post('/api/admin/users/quota', requireAuth, requireAdmin, (req, res) => {
+  const email = String(req.body.email || '').toLowerCase();
+  const quota = Math.max(0, Math.min(100, Number(req.body.quota ?? MAX_APPS_PER_EMAIL)));
+  const store = req.store;
+  if (!store.users[email]) return res.status(404).json({ error: 'المستخدم غير موجود.' });
+  store.users[email].customQuota = quota;
+  pushAudit(store, req.user.email, 'USER_QUOTA', email, `quota=${quota}`);
+  saveStore(store);
+  res.json({ ok: true, user: store.users[email] });
+});
+
 app.post('/api/admin/settings', requireAuth, requireAdmin, (req, res) => {
   const store = req.store;
   store.settings = {
     maintenanceMode: Boolean(req.body.maintenanceMode),
+    maintenanceMessage: String(req.body.maintenanceMessage || DEFAULT_SETTINGS.maintenanceMessage).trim(),
     allowApkBuilds: Boolean(req.body.allowApkBuilds),
     allowIpaBuilds: Boolean(req.body.allowIpaBuilds),
+    maxAppsPerEmail: Math.max(1, Math.min(50, Number(req.body.maxAppsPerEmail || MAX_APPS_PER_EMAIL))),
+    aiDailyLimit: Math.max(1, Math.min(200, Number(req.body.aiDailyLimit || AI_DAILY_LIMIT))),
+    watermarkText: String(req.body.watermarkText || BRAND_STAMP).trim() || BRAND_STAMP,
     defaultBranch: String(req.body.defaultBranch || store.settings.defaultBranch || 'main').trim() || 'main'
   };
   pushAudit(store, req.user.email, 'SETTINGS_UPDATE', 'system', JSON.stringify(store.settings));
@@ -566,4 +703,4 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
 
-app.listen(PORT, () => console.log(`ApexBuild Enterprise v3 running on port ${PORT}`));
+app.listen(PORT, () => console.log(`${BRAND_NAME} running on port ${PORT}`));
