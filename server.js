@@ -8,6 +8,23 @@ const PORT = process.env.PORT || 3000;
 
 app.use(express.json({ limit: '15mb' }));
 
+const JOBS_STORE_PATH = path.join(__dirname, 'jobs-owner.json');
+
+function loadJobsStore() {
+  try {
+    if (fs.existsSync(JOBS_STORE_PATH)) {
+      return JSON.parse(fs.readFileSync(JOBS_STORE_PATH, 'utf8'));
+    }
+  } catch {}
+  return { byClient: {}, byRun: {} };
+}
+
+function saveJobsStore(store) {
+  try {
+    fs.writeFileSync(JOBS_STORE_PATH, JSON.stringify(store, null, 2));
+  } catch {}
+}
+
 function getGithubConfig() {
   return {
     token: process.env.GITHUB_TOKEN || '',
@@ -38,7 +55,6 @@ function ghHeaders(token) {
   };
 }
 
-// استخراج أول ملف .ipa من داخل أرشيف ZIP بدون مكتبات إضافية (يدعم Store و Deflate)
 function extractIpaFromZipBuffer(zipBuffer) {
   const EOCD_SIG = 0x06054b50;
   const CEN_SIG = 0x02014b50;
@@ -109,6 +125,7 @@ app.post('/api/build-ipa', async (req, res) => {
     const bundleId = String(req.body.bundleId || 'com.mahdi.webapp').replace(/[^a-zA-Z0-9.-]/g, '').trim() || 'com.mahdi.webapp';
     const platform = String(req.body.platform || 'ios');
     const iconBase64 = String(req.body.iconBase64 || '').slice(0, 120000);
+    const clientId = String(req.body.clientId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
 
     if (!sourceUrl) {
       return res.status(400).json({ error: 'يرجى إدخال رابط موقع صالح.' });
@@ -145,6 +162,20 @@ app.post('/api/build-ipa', async (req, res) => {
       });
     }
 
+    const store = loadJobsStore();
+    if (clientId) {
+      store.byClient[clientId] = store.byClient[clientId] || [];
+      store.byClient[clientId].unshift({
+        appName,
+        bundleId,
+        sourceUrl,
+        requestedAt: Date.now(),
+        runId: null
+      });
+      store.byClient[clientId] = store.byClient[clientId].slice(0, 30);
+      saveJobsStore(store);
+    }
+
     res.json({
       ok: true,
       message: 'تم إرسال طلب البناء إلى السيرفر. يمكنك متابعة الحالة وتحميل IPA من نفس الموقع.',
@@ -158,26 +189,54 @@ app.post('/api/build-ipa', async (req, res) => {
 app.get('/api/runs', async (req, res) => {
   try {
     const cfg = getGithubConfig();
+    const clientId = String(req.query.clientId || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);
     if (!cfg.token || !cfg.owner || !cfg.repo) {
       return res.status(400).json({ error: 'متغيرات GitHub غير مكتملة.' });
     }
 
-    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${cfg.workflow}/runs?per_page=10`;
+    const url = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/actions/workflows/${cfg.workflow}/runs?per_page=20`;
     const ghRes = await fetch(url, { headers: ghHeaders(cfg.token) });
     const data = await ghRes.json();
-
     if (!ghRes.ok) {
       return res.status(ghRes.status).json({ error: 'فشل جلب سجل التشغيل', details: data });
     }
 
-    const runs = (data.workflow_runs || []).map(r => ({
-      id: r.id,
-      name: r.name,
-      status: r.status,
-      conclusion: r.conclusion,
-      created_at: r.created_at,
-      html_url: r.html_url
-    }));
+    const store = loadJobsStore();
+    const ghRuns = data.workflow_runs || [];
+
+    const allClientEntries = [];
+    for (const [cid, list] of Object.entries(store.byClient || {})) {
+      for (const item of list) allClientEntries.push({ cid, item });
+    }
+
+    for (const r of ghRuns) {
+      if (store.byRun[r.id]) continue;
+      const runTime = new Date(r.created_at).getTime();
+      const match = allClientEntries
+        .filter(e => !e.item.runId && Math.abs(runTime - e.item.requestedAt) < 120000)
+        .sort((a, b) => Math.abs(runTime - a.item.requestedAt) - Math.abs(runTime - b.item.requestedAt))[0];
+      if (match) {
+        match.item.runId = r.id;
+        store.byRun[r.id] = { clientId: match.cid, appName: match.item.appName };
+      }
+    }
+    saveJobsStore(store);
+
+    const runs = ghRuns
+      .filter(r => {
+        const meta = store.byRun[r.id];
+        return clientId && meta && meta.clientId === clientId;
+      })
+      .map(r => {
+        const meta = store.byRun[r.id] || {};
+        return {
+          id: r.id,
+          appName: meta.appName || r.name,
+          status: r.status,
+          conclusion: r.conclusion,
+          created_at: r.created_at
+        };
+      });
 
     res.json({ ok: true, runs });
   } catch (err) {
