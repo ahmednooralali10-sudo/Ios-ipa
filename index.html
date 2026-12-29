@@ -3,329 +3,345 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Xxmahdi Build | منصة بناء IPA و APK</title>
+    <title>Xxmahdi Build</title>
     <script src="https://accounts.google.com/gsi/client" async defer></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <style>
         :root {
-            --bg: #070b12; --drawer: #0c1322; --card: #111a2d; --card-2: #17233b;
-            --accent: #2563eb; --accent-2: #06b6d4; --text: #f1f5f9; --muted: #94a3b8;
-            --border: rgba(148,163,184,0.16); --success: #059669; --danger: #dc2626; --warn: #d97706;
+            --bg-1: #0b1020;
+            --bg-2: #131c36;
+            --glass: rgba(255, 255, 255, 0.08);
+            --glass-strong: rgba(255, 255, 255, 0.13);
+            --line: rgba(255, 255, 255, 0.16);
+            --text: #f8fafc;
+            --muted: rgba(241, 245, 249, 0.68);
+            --tint: #0a84ff;
+            --teal: #32ade6;
+            --ok: #30d158;
+            --warn: #ff9f0a;
+            --bad: #ff453a;
         }
-        * { box-sizing: border-box; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; }
-        body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.6; overflow-x: hidden; }
+        * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif; }
+        body {
+            margin: 0; color: var(--text); min-height: 100vh; overflow-x: hidden;
+            background:
+                radial-gradient(circle at 12% 14%, rgba(10,132,255,0.34), transparent 42%),
+                radial-gradient(circle at 88% 18%, rgba(50,173,230,0.28), transparent 44%),
+                radial-gradient(circle at 50% 92%, rgba(191,90,242,0.22), transparent 48%),
+                linear-gradient(160deg, var(--bg-1), var(--bg-2));
+        }
         .hidden { display: none !important; }
 
-        /* بوابة الدخول */
-        .gate {
-            min-height: 100vh; display: grid; place-items: center; padding: 24px;
-            background: radial-gradient(circle at 20% 10%, rgba(37,99,235,0.24), transparent 45%),
-                        radial-gradient(circle at 85% 90%, rgba(6,182,212,0.18), transparent 45%), var(--bg);
+        /* بوابة دخول زجاجية */
+        .gate { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+        .glass-panel {
+            background: var(--glass); backdrop-filter: blur(28px) saturate(160%); -webkit-backdrop-filter: blur(28px) saturate(160%);
+            border: 1px solid var(--line); border-radius: 28px; box-shadow: 0 24px 80px rgba(0,0,0,0.38);
         }
-        .gate-card {
-            width: 100%; max-width: 480px; background: var(--card); border: 1px solid var(--border);
-            border-radius: 22px; padding: 34px 28px; text-align: center; box-shadow: 0 28px 70px rgba(0,0,0,0.5);
-        }
+        .gate-card { width: 100%; max-width: 440px; padding: 38px 28px; text-align: center; }
 
-        /* شريط علوي + زر 3 أشرطة */
+        /* شاشة الصيانة المتكسّرة للمستخدمين فقط */
+        .crack-overlay {
+            position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px;
+            background: rgba(8, 12, 24, 0.78); backdrop-filter: blur(24px) contrast(1.08);
+        }
+        .crack-card {
+            position: relative; width: 100%; max-width: 500px; padding: 34px 28px; text-align: center;
+            border-radius: 28px; background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.24);
+            overflow: hidden;
+        }
+        .crack-svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0.72; }
+
+        /* شريط علوي + 3 أشرطة */
         .topbar {
-            position: sticky; top: 0; z-index: 50; background: rgba(7,11,18,0.9); backdrop-filter: blur(12px);
-            border-bottom: 1px solid var(--border); padding: 12px 20px;
-            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+            position: sticky; top: 0; z-index: 50; padding: 12px 20px;
+            background: rgba(12, 18, 34, 0.62); backdrop-filter: blur(24px) saturate(160%);
+            border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 12px;
         }
         .hamburger {
-            width: 44px; height: 44px; border-radius: 12px; background: var(--card); border: 1px solid var(--border);
+            width: 44px; height: 44px; border-radius: 15px; background: var(--glass); border: 1px solid var(--line);
             display: grid; place-items: center; cursor: pointer; padding: 0;
         }
-        .hamburger span {
-            display: block; width: 20px; height: 2px; background: #fff; border-radius: 2px;
-            transition: transform 0.28s ease, opacity 0.2s ease;
-        }
+        .hamburger span { display: block; width: 20px; height: 2px; background: #fff; border-radius: 99px; transition: 0.28s ease; }
         .hamburger span + span { margin-top: 5px; }
         .hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
         .hamburger.open span:nth-child(2) { opacity: 0; }
         .hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
 
-        /* قائمة الإعدادات المنزلقة بتأثير جميل */
-        .backdrop {
-            position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(4px);
-            z-index: 60; opacity: 0; pointer-events: none; transition: opacity 0.28s ease;
-        }
+        .backdrop { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,0.45); backdrop-filter: blur(6px); opacity: 0; pointer-events: none; transition: 0.25s ease; }
         .backdrop.show { opacity: 1; pointer-events: auto; }
         .drawer {
-            position: fixed; top: 0; right: -340px; width: 320px; max-width: 88vw; height: 100vh;
-            background: var(--drawer); border-left: 1px solid var(--border); z-index: 70;
-            padding: 20px 16px; display: flex; flex-direction: column; gap: 8px;
-            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
-            box-shadow: -20px 0 50px rgba(0,0,0,0.45);
+            position: fixed; top: 12px; right: -340px; width: 300px; max-width: 88vw; height: calc(100vh - 24px);
+            z-index: 70; padding: 20px 14px; display: flex; flex-direction: column; gap: 6px;
+            background: rgba(16, 24, 46, 0.86); backdrop-filter: blur(30px) saturate(180%);
+            border: 1px solid var(--line); border-radius: 26px; transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
         }
-        .drawer.open { transform: translateX(-340px); }
+        .drawer.open { transform: translateX(-352px); }
+
         .nav-btn {
             width: 100%; text-align: right; background: transparent; color: var(--muted);
-            border: 1px solid transparent; padding: 11px 12px; border-radius: 12px; cursor: pointer;
+            border: 1px solid transparent; padding: 12px 14px; border-radius: 16px; cursor: pointer;
             font-weight: 600; display: flex; justify-content: space-between; align-items: center;
         }
-        .nav-btn:hover { background: var(--card); color: var(--text); }
-        .nav-btn.active { background: linear-gradient(135deg, rgba(37,99,235,0.28), rgba(6,182,212,0.16)); color: #fff; border-color: rgba(59,130,246,0.45); }
+        .nav-btn:hover { background: var(--glass); color: #fff; }
+        .nav-btn.active { background: var(--glass-strong); color: #fff; border-color: rgba(255,255,255,0.24); }
 
-        .content { max-width: 1220px; margin: 0 auto; padding: 24px 20px 60px; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
-        .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 18px; }
-        .kpi .value { font-size: 1.55rem; font-weight: 800; color: #60a5fa; }
-        .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 22px; margin-bottom: 18px; }
-        .card-header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
-        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 14px; }
-        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; }
-        .form-group { margin-bottom: 14px; }
-        label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 0.88rem; }
-        input, select, textarea { width: 100%; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border); background: var(--drawer); color: var(--text); }
-        button { background: var(--accent); color: #fff; border: none; padding: 10px 16px; border-radius: 11px; cursor: pointer; font-weight: 600; }
-        button:disabled { opacity: 0.45; cursor: not-allowed; }
-        button.success { background: var(--success); }
-        button.danger { background: var(--danger); padding: 6px 11px; font-size: 0.82rem; }
-        button.warn { background: var(--warn); padding: 6px 11px; font-size: 0.82rem; }
-        button.secondary { background: var(--card-2); border: 1px solid var(--border); }
-        .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-        .list-box { border: 1px solid var(--border); border-radius: 12px; background: var(--drawer); overflow: hidden; }
-        .row-item { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-        .row-item:last-child { border-bottom: none; }
-        .badge { padding: 3px 9px; border-radius: 999px; font-size: 0.74rem; font-weight: 700; }
-        .badge.success { background: rgba(5,150,105,0.22); color: #6ee7b7; }
-        .badge.error { background: rgba(220,38,38,0.22); color: #fca5a5; }
-        .badge.info { background: rgba(37,99,235,0.22); color: #93c5fd; }
-        .badge.admin { background: rgba(217,119,6,0.24); color: #fcd34d; }
-        .user-chip { display: flex; align-items: center; gap: 8px; background: var(--card-2); border: 1px solid var(--border); padding: 5px 12px; border-radius: 999px; font-size: 0.84rem; }
+        .content { max-width: 1120px; margin: 0 auto; padding: 24px 18px 64px; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 18px; }
+        .stat { padding: 18px; border-radius: 22px; background: var(--glass); backdrop-filter: blur(22px); border: 1px solid var(--line); }
+        .stat .num { font-size: 1.5rem; font-weight: 700; margin-top: 4px; }
+
+        .card { padding: 22px; border-radius: 24px; background: var(--glass); backdrop-filter: blur(22px); border: 1px solid var(--line); margin-bottom: 18px; }
+        .card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+        .field { margin-bottom: 14px; }
+        label { display: block; margin-bottom: 6px; font-size: 0.88rem; color: var(--muted); }
+        input, select, textarea {
+            width: 100%; padding: 12px 14px; border-radius: 15px; border: 1px solid var(--line);
+            background: rgba(10, 15, 28, 0.55); color: var(--text); outline: none;
+        }
+        input:focus, select:focus, textarea:focus { border-color: var(--tint); }
+
+        button { background: var(--tint); color: #fff; border: none; padding: 11px 18px; border-radius: 15px; cursor: pointer; font-weight: 600; }
+        button:disabled { opacity: 0.42; cursor: not-allowed; }
+        button.ok { background: var(--ok); color: #052e12; }
+        button.warn { background: var(--warn); color: #1f1300; }
+        button.bad { background: var(--bad); padding: 7px 12px; font-size: 0.82rem; }
+        button.ghost { background: var(--glass-strong); border: 1px solid var(--line); }
+
+        .list { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: rgba(10, 15, 28, 0.35); }
+        .row { padding: 13px 16px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+        .row:last-child { border-bottom: none; }
+        .pill { padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 700; background: var(--glass-strong); }
+        .pill.ok { color: #6ee7b7; }
+        .pill.bad { color: #fca5a5; }
+        .pill.admin { color: #fde68a; }
+
+        .user-chip { display: flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); font-size: 0.85rem; }
         .user-chip img { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; }
-        .status { padding: 12px 14px; border-radius: 11px; margin-top: 12px; font-size: 0.9rem; }
-        .status.info { background: rgba(37,99,235,0.14); border: 1px solid rgba(59,130,246,0.4); }
-        .status.success { background: rgba(5,150,105,0.16); border: 1px solid rgba(16,185,129,0.45); }
-        .status.error { background: rgba(220,38,38,0.16); border: 1px solid rgba(248,113,113,0.45); }
-        .note { color: var(--muted); font-size: 0.84rem; }
-        .check-row { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; margin-bottom: 10px; }
-        .check-row input { width: auto; }
-        .chat-box { max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--drawer); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; }
-        .msg { padding: 10px 14px; border-radius: 12px; max-width: 85%; font-size: 0.9rem; }
-        .msg.user { background: var(--accent); align-self: flex-start; }
-        .msg.ai { background: var(--card-2); border: 1px solid var(--border); align-self: flex-end; }
-        .maint-banner { background: rgba(217,119,6,0.16); border: 1px solid rgba(251,191,36,0.45); color: #fde68a; padding: 12px 16px; border-radius: 12px; margin-bottom: 16px; }
+        .note { color: var(--muted); font-size: 0.85rem; }
+        .toast { padding: 12px 14px; border-radius: 15px; margin-top: 12px; background: var(--glass-strong); border: 1px solid var(--line); font-size: 0.9rem; }
+        .check { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 0.9rem; }
+        .check input { width: auto; }
+        .chat { max-height: 330px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 18px; background: rgba(10,15,28,0.4); border: 1px solid var(--line); margin-bottom: 12px; }
+        .bubble { padding: 10px 14px; border-radius: 16px; max-width: 84%; font-size: 0.92rem; }
+        .bubble.me { background: var(--tint); align-self: flex-start; }
+        .bubble.bot { background: var(--glass-strong); border: 1px solid var(--line); align-self: flex-end; }
+        .admin-notice { padding: 12px 16px; border-radius: 16px; background: rgba(255,159,10,0.16); border: 1px solid rgba(255,159,10,0.4); color: #fde68a; margin-bottom: 16px; }
     </style>
 </head>
 <body>
 
-<template id="brandLogoTpl">
-    <svg width="40" height="40" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <rect width="48" height="48" rx="14" fill="url(#g)"/>
-        <path d="M13 15L24 24L13 33M35 15L24 24L35 33" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/>
-        <circle cx="38" cy="11" r="4" fill="#22d3ee"/>
-        <defs><linearGradient id="g" x1="0" y1="0" x2="48" y2="48"><stop stop-color="#2563eb"/><stop offset="1" stop-color="#06b6d4"/></linearGradient></defs>
-    </svg>
-</template>
+<!-- شاشة الصيانة المتكسّرة (تظهر للمستخدمين فقط وليس للأدمن) -->
+<div id="maintenanceScreen" class="crack-overlay hidden">
+    <div class="crack-card">
+        <svg class="crack-svg" viewBox="0 0 500 320" fill="none">
+            <path d="M250 0 L225 90 L140 135 L65 110 L0 145" stroke="rgba(255,255,255,0.65)" stroke-width="1.4"/>
+            <path d="M225 90 L290 165 L410 190 L500 150" stroke="rgba(255,255,255,0.55)" stroke-width="1.2"/>
+            <path d="M290 165 L260 250 L310 320" stroke="rgba(255,255,255,0.5)" stroke-width="1.2"/>
+            <path d="M140 135 L110 230 L45 320" stroke="rgba(255,255,255,0.42)" stroke-width="1"/>
+        </svg>
+        <div style="font-size:1.45rem;font-weight:700;margin-bottom:10px;">Xxmahdi Build</div>
+        <div id="maintenanceText" style="font-size:1rem;line-height:1.8;color:#f8fafc;"></div>
+    </div>
+</div>
 
-<!-- بوابة الدخول الإجبارية -->
+<!-- بوابة الدخول -->
 <section id="loginGate" class="gate">
-    <div class="gate-card">
-        <div id="gateLogo" style="display:flex;justify-content:center;margin-bottom:12px;"></div>
-        <h1 style="margin:0;font-size:1.6rem;font-weight:800;">Xxmahdi Build</h1>
-        <p class="note" style="margin:6px 0 20px;">تسجيل الدخول بحساب قوقل مطلوب للوصول إلى المنصة</p>
-        <div id="maintGateBox" class="maint-banner hidden"></div>
+    <div class="glass-panel gate-card">
+        <div style="font-size:1.75rem;font-weight:700;letter-spacing:-0.02em;">Xxmahdi Build</div>
+        <p class="note" style="margin:8px 0 24px;">تسجيل الدخول بحساب قوقل</p>
         <div id="googleBtnContainer" style="display:flex;justify-content:center;min-height:44px;"></div>
-        <div id="gateStatus" class="status hidden"></div>
+        <div id="gateToast" class="toast hidden"></div>
     </div>
 </section>
 
-<!-- التطبيق الكامل -->
+<!-- التطبيق -->
 <div id="appShell" class="hidden">
     <header class="topbar">
         <div style="display:flex;align-items:center;gap:12px;">
-            <button id="hamburgerBtn" class="hamburger" type="button" aria-label="الإعدادات">
+            <button id="hamburgerBtn" class="hamburger" type="button" aria-label="القائمة">
                 <span></span><span></span><span></span>
             </button>
-            <span id="topLogo"></span>
             <div>
-                <div style="font-weight:800;">Xxmahdi Build</div>
-                <div class="note" id="topPageTitle">نظرة عامة</div>
+                <div style="font-weight:700;">Xxmahdi Build</div>
+                <div class="note" id="topTitle">الرئيسية</div>
             </div>
         </div>
         <div class="user-chip">
             <img id="userAvatar" src="" alt="">
             <span id="userName"></span>
-            <span id="roleBadge" class="badge info">USER</span>
+            <span id="rolePill" class="pill">USER</span>
         </div>
     </header>
 
-    <div id="drawerBackdrop" class="backdrop"></div>
-    <aside id="settingsDrawer" class="drawer">
-        <div style="font-weight:800;padding:4px 6px 12px;border-bottom:1px solid var(--border);margin-bottom:6px;">قائمة الإعدادات والتنقل</div>
-        <button class="nav-btn active" data-page="pageOverview" type="button"><span>نظرة عامة</span></button>
+    <div id="backdrop" class="backdrop"></div>
+    <aside id="drawer" class="drawer">
+        <div style="padding:4px 8px 12px;border-bottom:1px solid var(--line);font-weight:700;">الإعدادات</div>
+        <button class="nav-btn active" data-page="pageHome" type="button"><span>الرئيسية</span></button>
         <button class="nav-btn" data-page="pageBuild" type="button"><span>بناء IPA / APK</span></button>
-        <button class="nav-btn" data-page="pageEditor" type="button"><span>محرر وفحص الحزم</span></button>
-        <button class="nav-btn" data-page="pageAi" type="button"><span>مساعد AI (15/يوم)</span></button>
-        <button class="nav-btn" data-page="pageLog" type="button"><span>سجل LOG</span><span class="badge info" id="logCount">0</span></button>
-        <button class="nav-btn hidden" id="adminNavBtn" data-page="pageAdmin" type="button"><span>Admin Panel</span><span class="badge admin">ADMIN</span></button>
-        <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border);">
-            <div class="note" id="quotaNote">الحد: 0 / 3 تطبيقات</div>
-            <button id="logoutBtn" class="secondary" type="button" style="width:100%;margin-top:8px;">تسجيل الخروج</button>
+        <button class="nav-btn" data-page="pageEditor" type="button"><span>فحص وتعديل الحزم</span></button>
+        <button class="nav-btn" data-page="pageAi" type="button"><span>المساعد</span></button>
+        <button class="nav-btn" data-page="pageLog" type="button"><span>السجل</span><span class="pill" id="logCount">0</span></button>
+        <button class="nav-btn hidden" id="adminNavBtn" data-page="pageAdmin" type="button"><span>الإدارة</span><span class="pill admin">ADMIN</span></button>
+        <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line);">
+            <div class="note" id="quotaSide" style="margin-bottom:8px;">0 / 3</div>
+            <button id="logoutBtn" class="ghost" type="button" style="width:100%;">تسجيل الخروج</button>
         </div>
     </aside>
 
     <main class="content">
-        <div id="maintBanner" class="maint-banner hidden"></div>
+        <div id="adminMaintBar" class="admin-notice hidden">وضع الصيانة مفعّل للمستخدمين حالياً، وأنت متصل كإدارة.</div>
 
-        <!-- نظرة عامة -->
-        <section id="pageOverview">
-            <div class="kpi-grid">
-                <div class="kpi"><div class="note">تطبيقاتي</div><div class="value" id="ovMyRuns">0</div></div>
-                <div class="kpi"><div class="note">الحد المسموح</div><div class="value" id="ovQuota" style="color:#22d3ee;">0 / 3</div></div>
-                <div class="kpi"><div class="note">رسائل AI اليوم</div><div class="value" id="ovAi" style="color:#34d399;">0 / 15</div></div>
-                <div class="kpi"><div class="note">شارة التطبيق</div><div class="value" id="ovBrand" style="font-size:1.2rem;color:#fbbf24;">Xxmahdi</div></div>
+        <section id="pageHome">
+            <div class="stats">
+                <div class="stat"><div class="note">تطبيقاتي</div><div class="num" id="stApps">0</div></div>
+                <div class="stat"><div class="note">الحد</div><div class="num" id="stQuota">0 / 3</div></div>
+                <div class="stat"><div class="note">رسائل اليوم</div><div class="num" id="stAi">0 / 15</div></div>
+                <div class="stat"><div class="note">الشارة</div><div class="num" id="stStamp">Xxmahdi</div></div>
             </div>
             <div class="card">
-                <div class="card-header">
-                    <h3>آخر تطبيقاتي</h3>
-                    <button class="success" id="goBuildBtn" type="button">+ بناء تطبيق</button>
+                <div class="card-head">
+                    <h3 style="margin:0;">التطبيقات الأخيرة</h3>
+                    <button class="ok" id="goBuildBtn" type="button">بناء جديد</button>
                 </div>
-                <div id="overviewRunsList" class="list-box"></div>
+                <div id="homeRuns" class="list"></div>
             </div>
         </section>
 
-        <!-- بناء IPA / APK -->
         <section id="pageBuild" class="hidden">
             <div class="card">
-                <div class="card-header">
-                    <h3>إعداد بناء تطبيق جديد</h3>
-                    <span class="badge info" id="quotaBadge">0 / 3</span>
+                <div class="card-head">
+                    <h3 style="margin:0;">بناء تطبيق</h3>
+                    <span class="pill" id="buildQuotaPill">0 / 3</span>
                 </div>
                 <div class="grid-2">
-                    <div class="form-group"><label>رابط الموقع</label><input type="url" id="hostedUrlInput" placeholder="https://example.netlify.app" style="direction:ltr;"></div>
-                    <div class="form-group"><label>اسم التطبيق</label><input type="text" id="urlAppNameInput" placeholder="مثال: MahdiApp"></div>
+                    <div class="field"><label>رابط الموقع</label><input type="url" id="urlInput" placeholder="https://example.com" style="direction:ltr;"></div>
+                    <div class="field"><label>اسم التطبيق</label><input type="text" id="nameInput" placeholder="AppName"></div>
                 </div>
                 <div class="grid-3">
-                    <div class="form-group"><label>Bundle / Package ID</label><input type="text" id="bundleIdInput" value="com.xxmahdi.webapp" style="direction:ltr;"></div>
-                    <div class="form-group"><label>الإصدار</label><input type="text" id="versionInput" value="1.0.0" style="direction:ltr;"></div>
-                    <div class="form-group"><label>رقم البناء</label><input type="text" id="buildNumInput" value="1" style="direction:ltr;"></div>
+                    <div class="field"><label>Bundle / Package ID</label><input type="text" id="bundleInput" value="com.xxmahdi.app" style="direction:ltr;"></div>
+                    <div class="field"><label>الإصدار</label><input type="text" id="verInput" value="1.0.0" style="direction:ltr;"></div>
+                    <div class="field"><label>رقم البناء</label><input type="text" id="buildNumInput" value="1" style="direction:ltr;"></div>
                 </div>
                 <div class="grid-2">
-                    <div class="form-group">
+                    <div class="field">
                         <label>المنصة</label>
-                        <select id="platformSelect">
-                            <option value="ios">iOS — بناء IPA</option>
-                            <option value="android">Android — بناء APK</option>
+                        <select id="platformInput">
+                            <option value="ios">iOS — IPA</option>
+                            <option value="android">Android — APK</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label>اتجاه الشاشة</label>
-                        <select id="orientationSelect">
-                            <option value="portrait">عمودي (Portrait)</option>
-                            <option value="landscape">أفقي (Landscape)</option>
+                    <div class="field">
+                        <label>الاتجاه</label>
+                        <select id="oriInput">
+                            <option value="portrait">عمودي</option>
+                            <option value="landscape">أفقي</option>
                             <option value="auto">تلقائي</option>
                         </select>
                     </div>
                 </div>
-                <div class="form-group">
-                    <label>أيقونة التطبيق (PNG / JPG)</label>
-                    <input type="file" id="buildIconInput" accept="image/*">
-                    <img id="buildIconPreview" class="hidden" style="width:68px;height:68px;border-radius:16px;margin-top:8px;object-fit:cover;" alt="">
+                <div class="field">
+                    <label>الأيقونة</label>
+                    <input type="file" id="iconInput" accept="image/*">
+                    <img id="iconPreview" class="hidden" style="width:68px;height:68px;border-radius:18px;margin-top:8px;object-fit:cover;" alt="">
                 </div>
-                <div class="toolbar">
-                    <button id="buildBtn" class="success" type="button">بدء البناء</button>
-                    <button id="refreshRunsBtn" class="secondary" type="button">تحديث تطبيقاتي</button>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button class="ok" id="buildBtn" type="button">بدء البناء</button>
+                    <button class="ghost" id="refreshBtn" type="button">تحديث</button>
                 </div>
-                <div id="buildStatus" class="status hidden"></div>
+                <div id="buildToast" class="toast hidden"></div>
             </div>
 
             <div class="card">
-                <div class="card-header"><h3>تطبيقاتي الخاصة</h3></div>
-                <div id="runsList" class="list-box"></div>
+                <h3 style="margin:0 0 12px;">تطبيقاتي</h3>
+                <div id="runsList" class="list"></div>
             </div>
         </section>
 
-        <!-- محرر وفحص الحزم -->
         <section id="pageEditor" class="hidden">
             <div class="card">
-                <div class="card-header"><h3>محرر وفحص سلامة الحزم</h3></div>
+                <h3 style="margin:0 0 12px;">فحص وتعديل الحزم</h3>
                 <input type="file" id="pkgInput" accept="*/*">
-                <div id="pkgSealStatus" class="status hidden"></div>
-                <div id="pkgInfo" class="note" style="margin-top:8px;"></div>
-                <div class="toolbar" style="margin-top:12px;">
+                <div id="pkgSeal" class="toast hidden"></div>
+                <div class="note" id="pkgInfo" style="margin-top:8px;"></div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
                     <input type="file" id="pkgIconInput" accept="image/*" style="max-width:260px;">
-                    <button id="applyPkgIconBtn" type="button">استبدال الأيقونات</button>
-                    <button id="downloadPkgBtn" class="success" type="button" disabled>تحميل النسخة</button>
+                    <button class="ghost" id="pkgIconBtn" type="button">تحديث الأيقونات</button>
+                    <button class="ok" id="pkgSaveBtn" type="button" disabled>تحميل</button>
                 </div>
-                <div id="pkgFiles" class="list-box hidden" style="max-height:320px;overflow:auto;"></div>
+                <div id="pkgFiles" class="list hidden" style="margin-top:12px;max-height:300px;overflow:auto;"></div>
             </div>
         </section>
 
-        <!-- مساعد AI -->
         <section id="pageAi" class="hidden">
             <div class="card">
-                <div class="card-header">
-                    <h3>مساعد Xxmahdi AI</h3>
-                    <span class="badge info" id="aiCounterBadge">0 / 15 اليوم</span>
+                <div class="card-head">
+                    <h3 style="margin:0;">المساعد</h3>
+                    <span class="pill" id="aiPill">0 / 15</span>
                 </div>
-                <p class="note">مخصص لموضوع الموقع فقط (الرسائل الخارجة عن الموضوع لا تُحتسب ولا يُرد عليها).</p>
-                <div id="chatBox" class="chat-box"></div>
+                <div id="chatBox" class="chat"></div>
                 <div style="display:flex;gap:8px;">
-                    <input type="text" id="aiInput" placeholder="اسأل عن بناء IPA/APK، الأيقونات، الحدود، أو الصيانة...">
-                    <button id="aiSendBtn" class="success" type="button">إرسال</button>
+                    <input type="text" id="aiInput" placeholder="اكتب سؤالك...">
+                    <button class="ok" id="aiSendBtn" type="button">إرسال</button>
                 </div>
             </div>
         </section>
 
-        <!-- سجل LOG -->
         <section id="pageLog" class="hidden">
             <div class="card">
-                <div class="card-header">
-                    <h3>سجل LOG</h3>
-                    <button id="clearLogBtn" class="danger" type="button">مسح</button>
+                <div class="card-head">
+                    <h3 style="margin:0;">السجل</h3>
+                    <button class="bad" id="clearLogBtn" type="button">مسح</button>
                 </div>
-                <div id="logList" class="list-box"></div>
+                <div id="logList" class="list"></div>
             </div>
         </section>
 
-        <!-- لوحة الأدمن الكاملة -->
         <section id="pageAdmin" class="hidden">
-            <div class="kpi-grid">
-                <div class="kpi"><div class="note">المستخدمون</div><div class="value" id="admUsers">0</div></div>
-                <div class="kpi"><div class="note">المحظورون</div><div class="value" id="admBanned" style="color:#f87171;">0</div></div>
-                <div class="kpi"><div class="note">إجمالي البناءات</div><div class="value" id="admBuilds" style="color:#34d399;">0</div></div>
-                <div class="kpi"><div class="note">العمليات المتتبعة</div><div class="value" id="admRuns" style="color:#fbbf24;">0</div></div>
+            <div class="stats">
+                <div class="stat"><div class="note">المستخدمون</div><div class="num" id="admUsers">0</div></div>
+                <div class="stat"><div class="note">المحظورون</div><div class="num" id="admBanned">0</div></div>
+                <div class="stat"><div class="note">البناءات</div><div class="num" id="admBuilds">0</div></div>
+                <div class="stat"><div class="note">التشغيلات</div><div class="num" id="admRuns">0</div></div>
             </div>
 
             <div class="grid-2">
                 <div class="card">
-                    <div class="card-header"><h3>إعدادات النظام والصيانة</h3></div>
-                    <label class="check-row"><input type="checkbox" id="cfgMaintenance"> تفعيل وضع الصيانة</label>
-                    <div class="form-group"><label>رسالة الصيانة للمستخدمين</label><textarea id="cfgMaintMsg" rows="2"></textarea></div>
-                    <label class="check-row"><input type="checkbox" id="cfgIpa" checked> السماح ببناء IPA</label>
-                    <label class="check-row"><input type="checkbox" id="cfgApk" checked> السماح ببناء APK</label>
+                    <h3 style="margin:0 0 12px;">إعدادات النظام</h3>
+                    <label class="check"><input type="checkbox" id="cfgMaint"> وضع الصيانة للمستخدمين</label>
+                    <div class="field"><label>رسالة الصيانة</label><textarea id="cfgMaintMsg" rows="2"></textarea></div>
+                    <label class="check"><input type="checkbox" id="cfgIpa"> بناء IPA</label>
+                    <label class="check"><input type="checkbox" id="cfgApk"> بناء APK</label>
                     <div class="grid-2">
-                        <div class="form-group"><label>حد التطبيقات لكل بريد</label><input type="number" id="cfgMaxApps" value="3" min="1" max="50"></div>
-                        <div class="form-group"><label>حد رسائل AI اليومي</label><input type="number" id="cfgAiLimit" value="15" min="1" max="200"></div>
+                        <div class="field"><label>الحد لكل بريد</label><input type="number" id="cfgMaxApps" min="1" max="50"></div>
+                        <div class="field"><label>حد الرسائل اليومي</label><input type="number" id="cfgAiLimit" min="1" max="200"></div>
                     </div>
                     <div class="grid-2">
-                        <div class="form-group"><label>الشارة داخل التطبيق</label><input type="text" id="cfgWatermark" value="Xxmahdi"></div>
-                        <div class="form-group"><label>الفرع (Branch)</label><input type="text" id="cfgBranch" value="main" style="direction:ltr;"></div>
+                        <div class="field"><label>الشارة</label><input type="text" id="cfgStamp"></div>
+                        <div class="field"><label>الفرع</label><input type="text" id="cfgBranch" style="direction:ltr;"></div>
                     </div>
-                    <button id="saveAdminCfgBtn" class="success" type="button">حفظ جميع التغييرات</button>
+                    <button class="ok" id="saveCfgBtn" type="button">حفظ</button>
                 </div>
 
                 <div class="card">
-                    <div class="card-header"><h3>إدارة المستخدمين والحدود</h3></div>
-                    <div id="adminUsersList" class="list-box" style="max-height:330px;overflow:auto;"></div>
+                    <h3 style="margin:0 0 12px;">المستخدمون</h3>
+                    <div id="admUsersList" class="list" style="max-height:330px;overflow:auto;"></div>
                 </div>
             </div>
 
             <div class="card">
-                <div class="card-header">
-                    <h3>جميع التطبيقات</h3>
-                    <button id="adminAllRunsBtn" class="secondary" type="button">تحديث</button>
+                <div class="card-head">
+                    <h3 style="margin:0;">كل التطبيقات</h3>
+                    <button class="ghost" id="admRefreshRunsBtn" type="button">تحديث</button>
                 </div>
-                <div id="adminRunsList" class="list-box"></div>
+                <div id="admRunsList" class="list"></div>
             </div>
 
             <div class="card">
-                <div class="card-header"><h3>سجل التدقيق (Audit Log)</h3></div>
-                <div id="adminAuditList" class="list-box" style="max-height:280px;overflow:auto;"></div>
+                <h3 style="margin:0 0 12px;">التدقيق</h3>
+                <div id="admAuditList" class="list" style="max-height:260px;overflow:auto;"></div>
             </div>
         </section>
     </main>
@@ -333,356 +349,282 @@
 
 <script>
     const GOOGLE_CLIENT_ID = '56289806170-85ol3poev3mcg8molne811ra1i5fmuu1.apps.googleusercontent.com';
-    const tpl = document.getElementById('brandLogoTpl').innerHTML;
-    document.getElementById('gateLogo').innerHTML = tpl;
-    document.getElementById('topLogo').innerHTML = tpl;
+    let user = null, iconB64 = '', zipObj = null, pkgName = 'app.ipa', gsiReady = false;
 
-    let currentUser = null;
-    let selectedIconBase64 = '';
-    let zipObj = null;
-    let pkgName = 'app_modified.ipa';
-    let pkgWasTampered = false;
-
-    const hamburgerBtn = document.getElementById('hamburgerBtn');
-    const drawer = document.getElementById('settingsDrawer');
-    const backdrop = document.getElementById('drawerBackdrop');
-    function toggleDrawer(force) {
-        const open = typeof force === 'boolean' ? force : !drawer.classList.contains('open');
-        drawer.classList.toggle('open', open);
-        backdrop.classList.toggle('show', open);
-        hamburgerBtn.classList.toggle('open', open);
+    const drawer = document.getElementById('drawer');
+    const backdrop = document.getElementById('backdrop');
+    const ham = document.getElementById('hamburgerBtn');
+    function toggleDrawer(v) {
+        const open = typeof v === 'boolean' ? v : !drawer.classList.contains('open');
+        drawer.classList.toggle('open', open); backdrop.classList.toggle('show', open); ham.classList.toggle('open', open);
     }
-    hamburgerBtn.addEventListener('click', () => toggleDrawer());
+    ham.addEventListener('click', () => toggleDrawer());
     backdrop.addEventListener('click', () => toggleDrawer(false));
 
-    const titles = {
-        pageOverview: 'نظرة عامة',
-        pageBuild: 'بناء IPA / APK',
-        pageEditor: 'محرر وفحص الحزم',
-        pageAi: 'مساعد AI',
-        pageLog: 'سجل LOG',
-        pageAdmin: 'Admin Panel'
-    };
-    function switchPage(id) {
+    const titles = { pageHome: 'الرئيسية', pageBuild: 'بناء IPA / APK', pageEditor: 'فحص وتعديل الحزم', pageAi: 'المساعد', pageLog: 'السجل', pageAdmin: 'الإدارة' };
+    function go(id) {
         Object.keys(titles).forEach(p => document.getElementById(p).classList.toggle('hidden', p !== id));
         document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.page === id));
-        document.getElementById('topPageTitle').textContent = titles[id] || '';
+        document.getElementById('topTitle').textContent = titles[id] || '';
         toggleDrawer(false);
-        if (id === 'pageAdmin' && currentUser?.role === 'admin') loadAdmin();
+        if (id === 'pageAdmin' && user?.role === 'admin') loadAdmin();
     }
-    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => switchPage(b.dataset.page)));
-    document.getElementById('goBuildBtn').addEventListener('click', () => switchPage('pageBuild'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.addEventListener('click', () => go(b.dataset.page)));
+    document.getElementById('goBuildBtn').addEventListener('click', () => go('pageBuild'));
 
-    const logKey = () => `xxmahdi_log_${currentUser?.email || 'guest'}`;
-    function addLog(type, title) {
+    const logKey = () => `xxmahdi_log_${user?.email || 'guest'}`;
+    function addLog(t) {
         const list = JSON.parse(localStorage.getItem(logKey()) || '[]');
-        list.unshift({ time: new Date().toLocaleString('ar-SA'), type, title });
-        localStorage.setItem(logKey(), JSON.stringify(list.slice(0, 200)));
-        renderLogs();
+        list.unshift({ time: new Date().toLocaleTimeString('ar-SA'), t });
+        localStorage.setItem(logKey(), JSON.stringify(list.slice(0, 150)));
+        renderLog();
     }
-    function renderLogs() {
+    function renderLog() {
         const list = JSON.parse(localStorage.getItem(logKey()) || '[]');
         document.getElementById('logCount').textContent = list.length;
-        const box = document.getElementById('logList');
-        box.innerHTML = list.length
-            ? list.map(x => `<div class="row-item"><div><span class="badge ${x.type}">${x.type.toUpperCase()}</span> <strong>${x.title}</strong></div><span class="note">${x.time}</span></div>`).join('')
-            : '<div class="row-item"><span class="note">لا توجد سجلات.</span></div>';
+        document.getElementById('logList').innerHTML = list.length
+            ? list.map(x => `<div class="row"><span>${x.t}</span><span class="note">${x.time}</span></div>`).join('')
+            : '<div class="row"><span class="note">فارغ</span></div>';
     }
 
-    async function handleGoogleCredential(response) {
-        const res = await fetch('/api/auth/google', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ credential: response.credential })
-        });
-        const data = await res.json();
-        if (!res.ok) {
-            const el = document.getElementById('gateStatus');
-            el.textContent = data.error || 'فشل الدخول.'; el.className = 'status error'; el.classList.remove('hidden');
-            return;
+    function renderGoogleBtn() {
+        const box = document.getElementById('googleBtnContainer');
+        box.innerHTML = '';
+        if (!window.google?.accounts?.id) return;
+        if (!gsiReady) {
+            google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: onGoogle });
+            gsiReady = true;
         }
-        enterApp(data.user);
+        google.accounts.id.renderButton(box, { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', width: 300 });
     }
 
-    async function enterApp(user) {
-        currentUser = user;
+    async function onGoogle(resp) {
+        const r = await fetch('/api/auth/google', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ credential: resp.credential }) });
+        const d = await r.json();
+        if (!r.ok) { const t = document.getElementById('gateToast'); t.textContent = d.error; t.classList.remove('hidden'); return; }
+        enter(d.user);
+    }
+
+    async function enter(u) {
+        user = u;
         document.getElementById('loginGate').classList.add('hidden');
         document.getElementById('appShell').classList.remove('hidden');
-        document.getElementById('userName').textContent = user.name;
-        document.getElementById('userAvatar').src = user.picture || '';
-        const rb = document.getElementById('roleBadge');
-        rb.textContent = user.role === 'admin' ? 'ADMIN' : 'USER';
-        rb.className = `badge ${user.role === 'admin' ? 'admin' : 'info'}`;
-        document.getElementById('adminNavBtn').classList.toggle('hidden', user.role !== 'admin');
-        renderLogs();
-        addLog('success', 'دخول ناجح');
-        await checkHealth();
+        document.getElementById('userName').textContent = u.name;
+        document.getElementById('userAvatar').src = u.picture || '';
+        const rp = document.getElementById('rolePill');
+        rp.textContent = u.role === 'admin' ? 'ADMIN' : 'USER';
+        rp.className = `pill ${u.role === 'admin' ? 'admin' : ''}`;
+        document.getElementById('adminNavBtn').classList.toggle('hidden', u.role !== 'admin');
+        renderLog();
+        addLog('تسجيل دخول');
+        await syncHealth();
         await loadRuns();
-        if (user.role === 'admin') await loadAdmin();
-    }
-
-    async function initAuth() {
-        try {
-            const pub = await (await fetch('/api/public-status')).json();
-            if (pub.maintenanceMode) {
-                const mg = document.getElementById('maintGateBox');
-                mg.textContent = pub.maintenanceMessage; mg.classList.remove('hidden');
-            }
-            const meRes = await fetch('/api/auth/me');
-            if (meRes.ok) { const me = await meRes.json(); if (me.authenticated) return enterApp(me.user); }
-        } catch {}
-        const timer = setInterval(() => {
-            if (window.google?.accounts?.id) {
-                clearInterval(timer);
-                google.accounts.id.initialize({ client_id: GOOGLE_CLIENT_ID, callback: handleGoogleCredential });
-                google.accounts.id.renderButton(document.getElementById('googleBtnContainer'), {
-                    theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', width: 320
-                });
-            }
-        }, 200);
+        if (u.role === 'admin') await loadAdmin();
     }
 
     document.getElementById('logoutBtn').addEventListener('click', async () => {
-        await fetch('/api/auth/logout', { method: 'POST' });
-        location.reload();
+        try { await fetch('/api/auth/logout', { method: 'POST' }); } catch {}
+        try { window.google?.accounts?.id?.disableAutoSelect(); } catch {}
+        user = null;
+        document.getElementById('appShell').classList.add('hidden');
+        document.getElementById('loginGate').classList.remove('hidden');
+        renderGoogleBtn();
     });
 
-    async function checkHealth() {
-        const res = await fetch('/api/health');
-        if (!res.ok) return;
-        const d = await res.json();
-        const qText = d.quota.isAdmin ? `${d.quota.used} (غير محدود)` : `${d.quota.used} / ${d.quota.limit}`;
-        document.getElementById('ovQuota').textContent = qText;
-        document.getElementById('quotaBadge').textContent = qText;
-        document.getElementById('quotaNote').textContent = `التطبيقات: ${qText}`;
-        document.getElementById('ovAi').textContent = `${d.ai.used} / ${d.ai.limit}`;
-        document.getElementById('aiCounterBadge').textContent = `${d.ai.used} / ${d.ai.limit} اليوم`;
-        document.getElementById('ovBrand').textContent = d.settings.watermarkText || 'Xxmahdi';
+    async function syncHealth() {
+        const pub = await (await fetch('/api/public-status')).json();
+        document.getElementById('maintenanceScreen').classList.toggle('hidden', !pub.maintenanceForCaller);
+        document.getElementById('maintenanceText').textContent = pub.maintenanceMessage || '';
 
-        const mb = document.getElementById('maintBanner');
-        if (d.settings.maintenanceMode) {
-            mb.textContent = d.settings.maintenanceMessage; mb.classList.remove('hidden');
-        } else {
-            mb.classList.add('hidden');
-        }
+        const r = await fetch('/api/health');
+        if (!r.ok) return;
+        const d = await r.json();
+        const q = d.quota.isAdmin ? `${d.quota.used}` : `${d.quota.used} / ${d.quota.limit}`;
+        document.getElementById('stQuota').textContent = q;
+        document.getElementById('buildQuotaPill').textContent = q;
+        document.getElementById('quotaSide').textContent = q;
+        document.getElementById('stAi').textContent = `${d.ai.used} / ${d.ai.limit}`;
+        document.getElementById('aiPill').textContent = `${d.ai.used} / ${d.ai.limit}`;
+        document.getElementById('stStamp').textContent = d.settings.watermarkText || 'Xxmahdi';
+        document.getElementById('adminMaintBar').classList.toggle('hidden', !(d.settings.maintenanceMode && user?.role === 'admin'));
     }
 
-    document.getElementById('buildIconInput').addEventListener('change', (e) => {
-        const f = e.target.files[0];
-        const img = document.getElementById('buildIconPreview');
-        if (!f) { selectedIconBase64 = ''; img.classList.add('hidden'); return; }
-        const r = new FileReader();
-        r.onload = () => {
-            const u = String(r.result || '');
-            img.src = u; img.classList.remove('hidden');
-            const b64 = u.split(',')[1] || '';
-            selectedIconBase64 = b64.length <= 100000 ? b64 : '';
-        };
-        r.readAsDataURL(f);
+    document.getElementById('iconInput').addEventListener('change', (e) => {
+        const f = e.target.files[0]; const img = document.getElementById('iconPreview');
+        if (!f) { iconB64 = ''; img.classList.add('hidden'); return; }
+        const rd = new FileReader();
+        rd.onload = () => { const s = String(rd.result || ''); img.src = s; img.classList.remove('hidden'); const b = s.split(',')[1] || ''; iconB64 = b.length <= 100000 ? b : ''; };
+        rd.readAsDataURL(f);
     });
 
     document.getElementById('buildBtn').addEventListener('click', async () => {
-        const st = document.getElementById('buildStatus');
-        st.textContent = 'جاري إرسال طلب البناء...'; st.className = 'status info'; st.classList.remove('hidden');
-        const res = await fetch('/api/build-app', {
+        const toast = document.getElementById('buildToast');
+        toast.textContent = 'جاري الإرسال...'; toast.classList.remove('hidden');
+        const r = await fetch('/api/build-app', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                url: document.getElementById('hostedUrlInput').value.trim(),
-                appName: document.getElementById('urlAppNameInput').value.trim() || 'WebApp',
-                bundleId: document.getElementById('bundleIdInput').value.trim() || 'com.xxmahdi.webapp',
-                versionName: document.getElementById('versionInput').value.trim() || '1.0.0',
+                url: document.getElementById('urlInput').value.trim(),
+                appName: document.getElementById('nameInput').value.trim() || 'App',
+                bundleId: document.getElementById('bundleInput').value.trim() || 'com.xxmahdi.app',
+                versionName: document.getElementById('verInput').value.trim() || '1.0.0',
                 buildNumber: document.getElementById('buildNumInput').value.trim() || '1',
-                platform: document.getElementById('platformSelect').value,
-                orientation: document.getElementById('orientationSelect').value,
-                iconBase64: selectedIconBase64
+                platform: document.getElementById('platformInput').value,
+                orientation: document.getElementById('oriInput').value,
+                iconBase64: iconB64
             })
         });
-        const data = await res.json();
-        if (!res.ok) {
-            st.textContent = data.error || 'فشل البناء'; st.className = 'status error';
-            addLog('error', data.error || 'فشل البناء');
-            return;
-        }
-        st.textContent = data.message; st.className = 'status success';
-        addLog('success', data.message);
-        await checkHealth();
-        setTimeout(loadRuns, 2500);
+        const d = await r.json();
+        toast.textContent = d.error || d.message;
+        addLog(d.error || d.message);
+        await syncHealth();
+        setTimeout(loadRuns, 2000);
     });
 
-    function renderRuns(targetId, runs, opts = {}) {
-        const box = document.getElementById(targetId);
-        if (!runs.length) { box.innerHTML = '<div class="row-item"><span class="note">لا توجد تطبيقات.</span></div>'; return; }
+    function paintRuns(target, runs, opts = {}) {
+        const box = document.getElementById(target);
+        if (!runs.length) { box.innerHTML = '<div class="row"><span class="note">لا توجد تطبيقات</span></div>'; return; }
         box.innerHTML = '';
         runs.forEach(r => {
-            const state = r.conclusion || r.status;
-            const row = document.createElement('div'); row.className = 'row-item';
-            const owner = opts.showOwner && r.ownerEmail ? ` • <span class="note">${r.ownerEmail}</span>` : '';
-            row.innerHTML = `<div><strong>${r.appName}</strong> <span class="badge info">${(r.platform || 'ios').toUpperCase()}</span> <span class="badge ${state === 'success' ? 'success' : (state === 'failure' ? 'error' : 'info')}">${state}</span>${owner}</div>`;
+            const st = r.conclusion || r.status;
+            const row = document.createElement('div'); row.className = 'row';
+            const owner = opts.owner && r.ownerEmail ? ` · <span class="note">${r.ownerEmail}</span>` : '';
+            row.innerHTML = `<div><strong>${r.appName}</strong> <span class="pill">${(r.platform || 'ios').toUpperCase()}</span> <span class="pill ${st === 'success' ? 'ok' : (st === 'failure' ? 'bad' : '')}">${st}</span>${owner}</div>`;
             const act = document.createElement('div'); act.style.display = 'flex'; act.style.gap = '6px';
-            const dl = document.createElement('button'); dl.className = 'success'; dl.textContent = state === 'success' ? 'تحميل' : 'قيد المعالجة'; dl.disabled = state !== 'success';
+            const dl = document.createElement('button'); dl.className = 'ok'; dl.textContent = st === 'success' ? 'تحميل' : 'قيد البناء'; dl.disabled = st !== 'success';
             dl.onclick = () => { window.location.href = `/api/download/${r.id}`; };
             act.appendChild(dl);
-            if (opts.allowCancel && (r.status === 'queued' || r.status === 'in_progress')) {
+            if (opts.cancel && (r.status === 'queued' || r.status === 'in_progress')) {
                 const c = document.createElement('button'); c.className = 'warn'; c.textContent = 'إلغاء';
                 c.onclick = async () => { await fetch(`/api/admin/runs/${r.id}/cancel`, { method: 'POST' }); loadAdmin(); };
                 act.appendChild(c);
             }
-            row.appendChild(act);
-            box.appendChild(row);
+            row.appendChild(act); box.appendChild(row);
         });
     }
 
     async function loadRuns() {
-        const res = await fetch('/api/runs');
-        if (!res.ok) return;
-        const data = await res.json();
-        const runs = data.runs || [];
-        renderRuns('runsList', runs);
-        renderRuns('overviewRunsList', runs.slice(0, 5));
-        document.getElementById('ovMyRuns').textContent = runs.length;
+        const r = await fetch('/api/runs'); if (!r.ok) return;
+        const d = await r.json(); const runs = d.runs || [];
+        paintRuns('runsList', runs);
+        paintRuns('homeRuns', runs.slice(0, 5));
+        document.getElementById('stApps').textContent = runs.length;
     }
-    document.getElementById('refreshRunsBtn').addEventListener('click', loadRuns);
+    document.getElementById('refreshBtn').addEventListener('click', loadRuns);
 
-    // فحص ومحرر الحزم
     document.getElementById('pkgInput').addEventListener('change', async (e) => {
         const f = e.target.files[0]; if (!f) return;
-        const rawText = await f.text();
-        const hasSeal = rawText.includes('XXMAHDI_SEAL:');
-        pkgWasTampered = !hasSeal;
-        const sealEl = document.getElementById('pkgSealStatus');
-        sealEl.classList.remove('hidden');
-        if (hasSeal) {
-            sealEl.textContent = 'تم التحقق من ختم Xxmahdi بنجاح — الحزمة سليمة.';
-            sealEl.className = 'status success';
-        } else {
-            sealEl.textContent = 'تنبيه: الحزمة لا تحمل ختم Xxmahdi الأصلي أو تم العبث بها؛ يُنصح بإعادة بنائها من المنصة.';
-            sealEl.className = 'status error';
-        }
+        const ok = (await f.text()).includes('XXMAHDI_SEAL:');
+        const seal = document.getElementById('pkgSeal'); seal.classList.remove('hidden');
+        seal.textContent = ok ? 'الختم سليم' : 'تم اكتشاف تعديل أو غياب الختم الأصلي';
         try {
-            zipObj = await JSZip.loadAsync(await f.arrayBuffer());
-            pkgName = f.name;
+            zipObj = await JSZip.loadAsync(await f.arrayBuffer()); pkgName = f.name;
             const files = Object.keys(zipObj.files).filter(k => !zipObj.files[k].dir);
-            document.getElementById('pkgInfo').textContent = `عدد الملفات: ${files.length}`;
+            document.getElementById('pkgInfo').textContent = `${files.length} ملف`;
             const box = document.getElementById('pkgFiles');
-            box.innerHTML = files.slice(0, 100).map(k => `<div class="row-item" style="direction:ltr;">${k}</div>`).join('');
-            box.classList.remove('hidden');
-            document.getElementById('downloadPkgBtn').disabled = false;
-        } catch {
-            zipObj = null;
-            document.getElementById('downloadPkgBtn').disabled = true;
-        }
+            box.innerHTML = files.slice(0, 100).map(k => `<div class="row" style="direction:ltr;">${k}</div>`).join('');
+            box.classList.remove('hidden'); document.getElementById('pkgSaveBtn').disabled = false;
+        } catch { zipObj = null; document.getElementById('pkgSaveBtn').disabled = true; }
     });
 
-    document.getElementById('applyPkgIconBtn').addEventListener('click', async () => {
-        const f = document.getElementById('pkgIconInput').files[0];
-        if (!zipObj || !f) return;
+    document.getElementById('pkgIconBtn').addEventListener('click', async () => {
+        const f = document.getElementById('pkgIconInput').files[0]; if (!zipObj || !f) return;
         const buf = await f.arrayBuffer();
-        let c = 0;
-        for (const p of Object.keys(zipObj.files)) if (/icon.*\.png$/i.test(p)) { zipObj.file(p, buf); c++; }
-        document.getElementById('pkgInfo').textContent = `تم استبدال ${c} أيقونة.`;
+        for (const p of Object.keys(zipObj.files)) if (/icon.*\.png$/i.test(p)) zipObj.file(p, buf);
+        document.getElementById('pkgInfo').textContent = 'تم التحديث';
     });
 
-    document.getElementById('downloadPkgBtn').addEventListener('click', async () => {
+    document.getElementById('pkgSaveBtn').addEventListener('click', async () => {
         if (!zipObj) return;
         const blob = await zipObj.generateAsync({ type: 'blob', compression: 'DEFLATE' });
         const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = pkgName; a.click();
         setTimeout(() => URL.revokeObjectURL(u), 1000);
     });
 
-    // مساعد AI
-    function appendChat(role, text) {
-        const box = document.getElementById('chatBox');
-        const d = document.createElement('div'); d.className = `msg ${role}`; d.textContent = text;
-        box.appendChild(d); box.scrollTop = box.scrollHeight;
-    }
     document.getElementById('aiSendBtn').addEventListener('click', async () => {
-        const inp = document.getElementById('aiInput');
-        const msg = inp.value.trim(); if (!msg) return;
+        const inp = document.getElementById('aiInput'); const msg = inp.value.trim(); if (!msg) return;
         inp.value = '';
-        appendChat('user', msg);
-        const res = await fetch('/api/ai-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg }) });
-        const data = await res.json();
-        if (!res.ok) { appendChat('ai', data.error || 'تعذر الرد.'); return; }
-        if (data.outOfScope) {
-            appendChat('ai', 'الرسالة خارج موضوع الموقع (لم تُحتسب من الحد اليومي).');
-        } else {
-            appendChat('ai', data.reply);
-        }
-        document.getElementById('aiCounterBadge').textContent = `${data.used} / ${data.limit} اليوم`;
-        document.getElementById('ovAi').textContent = `${data.used} / ${data.limit}`;
+        const box = document.getElementById('chatBox');
+        box.innerHTML += `<div class="bubble me">${msg}</div>`;
+        const d = await (await fetch('/api/ai-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: msg }) })).json();
+        if (!d.outOfScope) box.innerHTML += `<div class="bubble bot">${d.reply || d.error || ''}</div>`;
+        box.scrollTop = box.scrollHeight;
+        document.getElementById('aiPill').textContent = `${d.used ?? 0} / ${d.limit ?? 15}`;
+        document.getElementById('stAi').textContent = `${d.used ?? 0} / ${d.limit ?? 15}`;
     });
 
-    // أدمن بانل
     async function loadAdmin() {
-        const res = await fetch('/api/admin/overview');
-        if (!res.ok) return;
-        const d = await res.json();
+        const r = await fetch('/api/admin/overview'); if (!r.ok) return;
+        const d = await r.json();
         document.getElementById('admUsers').textContent = d.kpis.usersCount;
         document.getElementById('admBanned').textContent = d.kpis.bannedCount;
         document.getElementById('admBuilds').textContent = d.kpis.totalBuilds;
         document.getElementById('admRuns').textContent = d.kpis.trackedRuns;
 
-        document.getElementById('cfgMaintenance').checked = Boolean(d.settings.maintenanceMode);
+        document.getElementById('cfgMaint').checked = Boolean(d.settings.maintenanceMode);
         document.getElementById('cfgMaintMsg').value = d.settings.maintenanceMessage || '';
         document.getElementById('cfgIpa').checked = Boolean(d.settings.allowIpaBuilds);
         document.getElementById('cfgApk').checked = Boolean(d.settings.allowApkBuilds);
         document.getElementById('cfgMaxApps').value = d.settings.maxAppsPerEmail || 3;
         document.getElementById('cfgAiLimit').value = d.settings.aiDailyLimit || 15;
-        document.getElementById('cfgWatermark').value = d.settings.watermarkText || 'Xxmahdi';
+        document.getElementById('cfgStamp').value = d.settings.watermarkText || 'Xxmahdi';
         document.getElementById('cfgBranch').value = d.settings.defaultBranch || 'main';
 
-        const uBox = document.getElementById('adminUsersList'); uBox.innerHTML = '';
+        const uBox = document.getElementById('admUsersList'); uBox.innerHTML = '';
         (d.users || []).forEach(u => {
-            const row = document.createElement('div'); row.className = 'row-item';
+            const row = document.createElement('div'); row.className = 'row';
             row.innerHTML = `<div><strong>${u.name}</strong> <span class="note">${u.email}</span></div>`;
-            const act = document.createElement('div'); act.style.display = 'flex'; act.style.gap = '6px';
             if (u.role !== 'admin') {
-                const qInp = document.createElement('input'); qInp.type = 'number'; qInp.value = u.customQuota ?? d.settings.maxAppsPerEmail; qInp.style.width = '68px'; qInp.style.padding = '5px';
-                const qBtn = document.createElement('button'); qBtn.className = 'secondary'; qBtn.textContent = 'حد';
-                qBtn.onclick = async () => { await fetch('/api/admin/users/quota', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: u.email, quota: Number(qInp.value) }) }); loadAdmin(); };
-                const bBtn = document.createElement('button'); bBtn.className = u.banned ? 'success' : 'danger'; bBtn.textContent = u.banned ? 'فك الحظر' : 'حظر';
-                bBtn.onclick = async () => { await fetch('/api/admin/users/toggle-ban', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: u.email }) }); loadAdmin(); };
-                act.append(qInp, qBtn, bBtn);
-            } else {
-                act.innerHTML = '<span class="badge admin">ADMIN</span>';
-            }
-            row.appendChild(act); uBox.appendChild(row);
+                const act = document.createElement('div'); act.style.display = 'flex'; act.style.gap = '6px';
+                const q = document.createElement('input'); q.type = 'number'; q.value = u.customQuota ?? d.settings.maxAppsPerEmail; q.style.width = '64px'; q.style.padding = '6px';
+                const qb = document.createElement('button'); qb.className = 'ghost'; qb.textContent = 'حد';
+                qb.onclick = async () => { await fetch('/api/admin/users/quota', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: u.email, quota: Number(q.value) }) }); loadAdmin(); };
+                const bb = document.createElement('button'); bb.className = u.banned ? 'ok' : 'bad'; bb.textContent = u.banned ? 'فك' : 'حظر';
+                bb.onclick = async () => { await fetch('/api/admin/users/toggle-ban', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: u.email }) }); loadAdmin(); };
+                act.append(q, qb, bb); row.appendChild(act);
+            } else row.innerHTML += '<span class="pill admin">ADMIN</span>';
+            uBox.appendChild(row);
         });
 
-        const aBox = document.getElementById('adminAuditList');
-        aBox.innerHTML = (d.audit || []).slice(0, 40).map(a => `<div class="row-item"><div><span class="badge info">${a.action}</span> <strong>${a.actor}</strong> → <span class="note">${a.target}</span></div><span class="note">${new Date(a.at).toLocaleString('ar-SA')}</span></div>`).join('');
+        document.getElementById('admAuditList').innerHTML = (d.audit || []).slice(0, 40)
+            .map(a => `<div class="row"><span>${a.action} · ${a.actor} · ${a.target}</span><span class="note">${new Date(a.at).toLocaleTimeString('ar-SA')}</span></div>`).join('');
 
-        await loadAdminRuns();
+        const rr = await fetch('/api/runs?scope=all');
+        if (rr.ok) paintRuns('admRunsList', (await rr.json()).runs || [], { owner: true, cancel: true });
     }
+    document.getElementById('admRefreshRunsBtn').addEventListener('click', loadAdmin);
 
-    async function loadAdminRuns() {
-        const res = await fetch('/api/runs?scope=all');
-        if (!res.ok) return;
-        const d = await res.json();
-        renderRuns('adminRunsList', d.runs || [], { showOwner: true, allowCancel: true });
-    }
-    document.getElementById('adminAllRunsBtn').addEventListener('click', loadAdminRuns);
-
-    document.getElementById('saveAdminCfgBtn').addEventListener('click', async () => {
+    document.getElementById('saveCfgBtn').addEventListener('click', async () => {
         await fetch('/api/admin/settings', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-                maintenanceMode: document.getElementById('cfgMaintenance').checked,
+                maintenanceMode: document.getElementById('cfgMaint').checked,
                 maintenanceMessage: document.getElementById('cfgMaintMsg').value.trim(),
                 allowIpaBuilds: document.getElementById('cfgIpa').checked,
                 allowApkBuilds: document.getElementById('cfgApk').checked,
                 maxAppsPerEmail: Number(document.getElementById('cfgMaxApps').value || 3),
                 aiDailyLimit: Number(document.getElementById('cfgAiLimit').value || 15),
-                watermarkText: document.getElementById('cfgWatermark').value.trim() || 'Xxmahdi',
+                watermarkText: document.getElementById('cfgStamp').value.trim() || 'Xxmahdi',
                 defaultBranch: document.getElementById('cfgBranch').value.trim() || 'main'
             })
         });
-        addLog('success', 'تم حفظ إعدادات الأدمن');
-        await checkHealth();
+        addLog('حفظ الإعدادات');
+        await syncHealth();
     });
 
-    document.getElementById('clearLogBtn').addEventListener('click', () => { localStorage.removeItem(logKey()); renderLogs(); });
+    document.getElementById('clearLogBtn').addEventListener('click', () => { localStorage.removeItem(logKey()); renderLog(); });
 
-    initAuth();
+    (async () => {
+        try {
+            const pub = await (await fetch('/api/public-status')).json();
+            if (pub.maintenanceForCaller) {
+                document.getElementById('maintenanceScreen').classList.remove('hidden');
+                document.getElementById('maintenanceText').textContent = pub.maintenanceMessage || '';
+            }
+            const me = await fetch('/api/auth/me');
+            if (me.ok) { const d = await me.json(); if (d.authenticated) return enter(d.user); }
+        } catch {}
+        const t = setInterval(() => { if (window.google?.accounts?.id) { clearInterval(t); renderGoogleBtn(); } }, 200);
+    })();
 </script>
 </body>
 </html>
