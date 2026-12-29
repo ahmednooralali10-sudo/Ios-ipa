@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: ipa-studio
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: GITHUB_OWNER
+        sync: false
+      - key: GITHUB_REPO
+        sync: false
+      - key: GITHUB_WORKFLOW
+        value: build-ipa.yml
+      - key: GITHUB_BRANCH
+        value: main

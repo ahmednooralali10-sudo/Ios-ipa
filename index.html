@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPA Studio | محرر IPA ومحول الروابط</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f172a; --card: #1e293b; --accent: #3b82f6; --accent-hover: #2563eb;
+            --text: #f8fafc; --muted: #94a3b8; --border: #334155; --danger: #ef4444; --success: #10b981;
+        }
+        * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+        body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; line-height: 1.6; }
+        .container { max-width: 920px; margin: 0 auto; }
+        h1 { text-align: center; color: var(--accent); margin: 0 0 16px; font-size: 1.6rem; }
+        .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
+        .tab-btn { flex: 1; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .tab-btn.active { background: var(--accent); border-color: var(--accent); }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; margin-bottom: 18px; }
+        .hidden { display: none !important; }
+        .upload-box { border: 2px dashed var(--accent); border-radius: 10px; padding: 34px 18px; text-align: center; cursor: pointer; background: rgba(59, 130, 246, 0.06); }
+        .form-group { margin-bottom: 14px; }
+        label { display: block; margin-bottom: 6px; font-weight: bold; font-size: 0.92rem; }
+        input[type="text"], input[type="url"], input[type="file"], select, textarea { width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+        button { background: var(--accent); color: #fff; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+        button:hover { background: var(--accent-hover); }
+        button.success { background: var(--success); }
+        button.danger { background: var(--danger); padding: 5px 10px; font-size: 0.8rem; }
+        button.secondary { background: var(--border); }
+        .file-explorer { max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); padding: 8px; }
+        .file-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid var(--border); direction: ltr; text-align: left; font-size: 0.88rem; }
+        .file-item:last-child { border-bottom: none; }
+        .file-name { word-break: break-all; margin-right: 10px; }
+        .file-actions { display: flex; gap: 6px; flex-shrink: 0; }
+        .status { padding: 12px; border-radius: 8px; margin-top: 12px; text-align: center; font-size: 0.9rem; }
+        .status a { color: #93c5fd; font-weight: bold; }
+        .status.info { background: rgba(59,130,246,0.2); border: 1px solid var(--accent); }
+        .status.success { background: rgba(16,185,129,0.2); border: 1px solid var(--success); }
+        .status.error { background: rgba(239,68,68,0.2); border: 1px solid var(--danger); }
+        .note { color: var(--muted); font-size: 0.84rem; margin-top: 6px; }
+        .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; justify-content: center; align-items: center; padding: 18px; z-index: 100; }
+        .modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 680px; padding: 20px; }
+        textarea { height: 280px; font-family: monospace; direction: ltr; text-align: left; }
+        .platform-box { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--bg); margin-top: 12px; font-size: 0.9rem; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>🛠️ محرر IPA ومحول الروابط</h1>
+
+    <div class="tabs">
+        <button class="tab-btn active" id="tabEditorBtn" type="button">تعديل ملف IPA</button>
+        <button class="tab-btn" id="tabUrlBtn" type="button">بناء IPA حقيقي من رابط</button>
+    </div>
+
+    <section id="pageEditor">
+        <div class="card">
+            <div class="upload-box" id="dropZone">
+                <p style="margin:0; font-size:1.05rem;">اختر ملف <strong>.ipa</strong> أو <strong>.zip</strong> أو اسحبه هنا</p>
+                <p class="note">تم فتح جميع أنواع الملفات لتفادي حظر اختيار IPA في متصفح iOS</p>
+                <input type="file" id="ipaInput" accept="*/*" class="hidden">
+            </div>
+            <div id="statusMsg" class="status hidden"></div>
+        </div>
+
+        <div id="editorSection" class="hidden">
+            <div class="card">
+                <h3>1. تعديل معلومات التطبيق</h3>
+                <div class="form-group">
+                    <label>مسار التطبيق المكتشف:</label>
+                    <input type="text" id="appPathDisplay" readonly style="direction:ltr; color:var(--muted);">
+                </div>
+                <div class="form-group">
+                    <label>اسم التطبيق الجديد:</label>
+                    <input type="text" id="appNameInput" placeholder="اكتب الاسم الجديد">
+                </div>
+                <div class="form-group">
+                    <label>أيقونة التطبيق (PNG):</label>
+                    <input type="file" id="iconInput" accept="image/*">
+                </div>
+                <button id="applyQuickChangesBtn" type="button">تطبيق تعديل الاسم والأيقونة</button>
+            </div>
+
+            <div class="card">
+                <h3>2. الملفات الداخلية</h3>
+                <div class="form-group">
+                    <input type="text" id="searchFiles" placeholder="ابحث عن ملف...">
+                </div>
+                <div class="file-explorer" id="fileList"></div>
+            </div>
+
+            <div class="card" style="text-align:center;">
+                <button id="saveIpaBtn" class="success" type="button" style="padding:13px 26px; font-size:1.05rem;">
+                    💾 ضغط وتحميل IPA المعدل
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <section id="pageUrlToIpa" class="hidden">
+        <div class="card">
+            <h3>تحويل رابط موقع إلى تطبيق IPA قابل للتوقيع</h3>
+            <div id="backendBadge" class="status info" style="margin-top:0; margin-bottom:14px;">جاري فحص اتصال سيرفر البناء...</div>
+
+            <div class="form-group">
+                <label>رابط الموقع المرفوع:</label>
+                <input type="url" id="hostedUrlInput" placeholder="https://example.netlify.app" style="direction:ltr;">
+            </div>
+            <div class="form-group">
+                <label>اسم التطبيق:</label>
+                <input type="text" id="urlAppNameInput" placeholder="مثال: MyApp">
+            </div>
+            <div class="form-group">
+                <label>Bundle ID / Package Name:</label>
+                <input type="text" id="bundleIdInput" value="com.mahdi.webapp" style="direction:ltr;">
+            </div>
+            <div class="form-group">
+                <label>اختر المنصة المستهدفة:</label>
+                <select id="platformSelect">
+                    <option value="ios">آيفون (iOS - بناء IPA حقيقي عبر GitHub Actions)</option>
+                    <option value="android">أندرويد (Android - ملف إعداد JSON)</option>
+                </select>
+            </div>
+
+            <div id="platformDetails" class="platform-box">
+                <strong>وضع iOS (IPA حقيقي):</strong> يرسل السيرفر طلباً إلى <code>GitHub Actions (macos-latest)</code> لبناء ملف <code>.ipa</code> قابل للتوقيع في ESign / Feather / Sideloadly.
+            </div>
+
+            <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+                <button id="buildFromUrlBtn" class="success" type="button">🚀 إرسال طلب بناء IPA</button>
+                <button id="openUrlBtn" class="secondary" type="button">🔗 فتح الرابط</button>
+            </div>
+            <div id="urlStatusMsg" class="status hidden"></div>
+        </div>
+    </section>
+</div>
+
+<div id="editModal" class="modal hidden">
+    <div class="modal-content">
+        <h3 id="modalTitle" style="direction:ltr; text-align:left; word-break:break-all;"></h3>
+        <textarea id="modalTextarea"></textarea>
+        <div style="margin-top:12px; display:flex; gap:10px; justify-content:flex-end;">
+            <button class="secondary" id="closeModalBtn" type="button">إلغاء</button>
+            <button class="success" id="saveFileContentBtn" type="button">حفظ التعديل</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const tabEditorBtn = document.getElementById('tabEditorBtn');
+    const tabUrlBtn = document.getElementById('tabUrlBtn');
+    const pageEditor = document.getElementById('pageEditor');
+    const pageUrlToIpa = document.getElementById('pageUrlToIpa');
+
+    tabEditorBtn.onclick = () => {
+        tabEditorBtn.classList.add('active'); tabUrlBtn.classList.remove('active');
+        pageEditor.classList.remove('hidden'); pageUrlToIpa.classList.add('hidden');
+    };
+    tabUrlBtn.onclick = () => {
+        tabUrlBtn.classList.add('active'); tabEditorBtn.classList.remove('active');
+        pageUrlToIpa.classList.remove('hidden'); pageEditor.classList.add('hidden');
+        checkBackend();
+    };
+
+    function showStatus(el, msg, type = 'info', isHtml = false) {
+        if (isHtml) el.innerHTML = msg; else el.textContent = msg;
+        el.className = `status ${type}`; el.classList.remove('hidden');
+    }
+
+    function normalizeUrl(raw) {
+        let u = String(raw || '').trim();
+        if (u.startsWith('/https://') || u.startsWith('/http://')) u = u.slice(1);
+        if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+        return u;
+    }
+
+    async function checkBackend() {
+        const badge = document.getElementById('backendBadge');
+        try {
+            const res = await fetch('/api/health');
+            const data = await res.json();
+            if (data.githubConfigured) showStatus(badge, `متصل بسيرفر البناء: ${data.repo}`, 'success');
+            else showStatus(badge, 'السيرفر يعمل، لكن متغيرات GitHub غير مضبوطة بعد على Render.', 'error');
+        } catch {
+            showStatus(badge, 'تعذر الوصول إلى API السيرفر.', 'error');
+        }
+    }
+
+    let zipInstance = null, originalFileName = "app_modified.ipa", appFolderPath = "", currentEditingPath = "";
+    const dropZone = document.getElementById('dropZone'), ipaInput = document.getElementById('ipaInput');
+    const statusMsg = document.getElementById('statusMsg'), editorSection = document.getElementById('editorSection');
+    const fileListEl = document.getElementById('fileList'), searchFiles = document.getElementById('searchFiles');
+
+    dropZone.addEventListener('click', () => ipaInput.click());
+    dropZone.addEventListener('dragover', (e) => e.preventDefault());
+    dropZone.addEventListener('drop', (e) => { e.preventDefault(); if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]); });
+    ipaInput.addEventListener('change', (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+    function escapeXml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    async function handleFile(file) {
+        originalFileName = file.name.replace(/\.[^/.]+$/, "") + "_modified.ipa";
+        showStatus(statusMsg, "جاري فك ضغط الملف...", "info");
+        try {
+            zipInstance = await JSZip.loadAsync(await file.arrayBuffer());
+            appFolderPath = "";
+            for (const p of Object.keys(zipInstance.files)) {
+                const m = p.match(/^(Payload\/[^\/]+\.app\/)/i);
+                if (m) { appFolderPath = m[1]; break; }
+            }
+            if (appFolderPath) {
+                document.getElementById('appPathDisplay').value = appFolderPath;
+                const plistFile = zipInstance.file(appFolderPath + "Info.plist");
+                if (plistFile) {
+                    const m = (await plistFile.async("string")).match(/<key>CFBundleDisplayName<\/key>\s*<string>(.*?)<\/string>/);
+                    if (m && m[1]) document.getElementById('appNameInput').value = m[1];
+                }
+                showStatus(statusMsg, "تم تحميل الملف بنجاح.", "success");
+            } else {
+                document.getElementById('appPathDisplay').value = "غير مكتشف";
+                showStatus(statusMsg, "تم فتح الأرشيف بدون العثور على Payload/*.app.", "info");
+            }
+            editorSection.classList.remove('hidden');
+            renderFileList();
+        } catch (err) {
+            showStatus(statusMsg, "تعذر قراءة الملف: " + err.message, "error");
+        }
+    }
+
+    function renderFileList() {
+        const q = searchFiles.value.toLowerCase();
+        fileListEl.innerHTML = "";
+        const paths = Object.keys(zipInstance.files).filter(p => !zipInstance.files[p].dir && p.toLowerCase().includes(q)).slice(0, 200);
+        if (!paths.length) { fileListEl.innerHTML = "<p style='text-align:center;color:var(--muted)'>لا توجد ملفات مطابقة</p>"; return; }
+        paths.forEach(path => {
+            const row = document.createElement('div'); row.className = 'file-item';
+            const name = document.createElement('span'); name.className = 'file-name'; name.textContent = path;
+            const actions = document.createElement('div'); actions.className = 'file-actions';
+            const editBtn = document.createElement('button'); editBtn.textContent = "تعديل"; editBtn.style.padding = "5px 10px"; editBtn.style.fontSize = "0.8rem";
+            editBtn.onclick = () => openEditor(path);
+            const delBtn = document.createElement('button'); delBtn.textContent = "حذف"; delBtn.className = "danger";
+            delBtn.onclick = () => { zipInstance.remove(path); renderFileList(); };
+            actions.append(editBtn, delBtn); row.append(name, actions); fileListEl.appendChild(row);
+        });
+    }
+    searchFiles.addEventListener('input', renderFileList);
+
+    document.getElementById('applyQuickChangesBtn').addEventListener('click', async () => {
+        if (!zipInstance || !appFolderPath) return;
+        const newName = document.getElementById('appNameInput').value.trim();
+        const iconFile = document.getElementById('iconInput').files[0];
+        const msgs = [];
+        if (newName) {
+            const plistPath = appFolderPath + "Info.plist";
+            const plistFile = zipInstance.file(plistPath);
+            if (plistFile) {
+                let text = await plistFile.async("string");
+                if (text.includes("<plist") || text.includes("<?xml")) {
+                    if (/<key>CFBundleDisplayName<\/key>/.test(text)) {
+                        text = text.replace(/(<key>CFBundleDisplayName<\/key>\s*<string>)(.*?)(<\/string>)/, `$1${escapeXml(newName)}$3`);
+                    } else {
+                        text = text.replace(/<dict>/, `<dict>\n\t<key>CFBundleDisplayName</key>\n\t<string>${escapeXml(newName)}</string>`);
+                    }
+                    zipInstance.file(plistPath, text); msgs.push("تم تحديث الاسم.");
+                } else msgs.push("Info.plist ثنائي (Binary) ولا يمكن تعديله كنص مباشرة.");
+            }
+        }
+        if (iconFile) {
+            const buf = await iconFile.arrayBuffer(); let count = 0;
+            for (const p of Object.keys(zipInstance.files)) {
+                if (p.startsWith(appFolderPath) && /AppIcon.*\.png$/i.test(p)) { zipInstance.file(p, buf); count++; }
+            }
+            if (count > 0) msgs.push(`تم استبدال ${count} أيقونة.`);
+            else { zipInstance.file(appFolderPath + "AppIcon60x60@2x.png", buf); msgs.push("تمت إضافة الأيقونة."); }
+        }
+        showStatus(statusMsg, msgs.length ? msgs.join(" ") : "أدخل اسماً أو اختر صورة.", msgs.length ? "success" : "error");
+        renderFileList();
+    });
+
+    const editModal = document.getElementById('editModal'), modalTitle = document.getElementById('modalTitle'), modalTextarea = document.getElementById('modalTextarea');
+    async function openEditor(path) {
+        currentEditingPath = path; modalTitle.textContent = path;
+        modalTextarea.value = await zipInstance.file(path).async("string"); editModal.classList.remove('hidden');
+    }
+    document.getElementById('closeModalBtn').onclick = () => editModal.classList.add('hidden');
+    document.getElementById('saveFileContentBtn').onclick = () => {
+        zipInstance.file(currentEditingPath, modalTextarea.value); editModal.classList.add('hidden');
+        showStatus(statusMsg, "تم حفظ التعديل داخل الأرشيف.", "success");
+    };
+
+    document.getElementById('saveIpaBtn').addEventListener('click', async () => {
+        if (!zipInstance) return;
+        showStatus(statusMsg, "جاري ضغط ملف IPA...", "info");
+        try {
+            const blob = await zipInstance.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = originalFileName;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            showStatus(statusMsg, "تم تحميل الملف المعدل.", "success");
+        } catch (err) { showStatus(statusMsg, "فشل الضغط: " + err.message, "error"); }
+    });
+
+    const platformSelect = document.getElementById('platformSelect'), platformDetails = document.getElementById('platformDetails'), urlStatusMsg = document.getElementById('urlStatusMsg');
+    platformSelect.addEventListener('change', () => {
+        platformDetails.innerHTML = platformSelect.value === 'android'
+            ? '<strong>وضع Android:</strong> سيتم تنزيل ملف إعدادات JSON لربطه بأداة بناء APK.'
+            : '<strong>وضع iOS (IPA حقيقي):</strong> يرسل السيرفر طلباً إلى <code>GitHub Actions (macos-latest)</code> لبناء ملف <code>.ipa</code> قابل للتوقيع.';
+    });
+    document.getElementById('openUrlBtn').addEventListener('click', () => {
+        const u = normalizeUrl(document.getElementById('hostedUrlInput').value);
+        if (!u) return showStatus(urlStatusMsg, "أدخل الرابط أولاً.", "error");
+        window.open(u, "_blank", "noopener,noreferrer");
+    });
+    document.getElementById('buildFromUrlBtn').addEventListener('click', async () => {
+        const url = normalizeUrl(document.getElementById('hostedUrlInput').value);
+        const appName = document.getElementById('urlAppNameInput').value.trim() || 'WebApp';
+        const bundleId = document.getElementById('bundleIdInput').value.trim() || 'com.mahdi.webapp';
+        const platform = platformSelect.value;
+        if (!url) return showStatus(urlStatusMsg, "يرجى إدخال الرابط.", "error");
+        showStatus(urlStatusMsg, "جاري إرسال طلب البناء...", "info");
+        try {
+            const res = await fetch('/api/build-ipa', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ url, appName, bundleId, platform })
+            });
+            const data = await res.json();
+            if (!res.ok) return showStatus(urlStatusMsg, data.error || 'حدث خطأ أثناء إرسال الطلب.', 'error');
+            if (data.mode === 'android-config') {
+                const blob = new Blob([JSON.stringify(data.config, null, 2)], { type: 'application/json' });
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${appName}_android_config.json`; a.click();
+                return showStatus(urlStatusMsg, data.message, 'info');
+            }
+            showStatus(urlStatusMsg, `${data.message}<br><a href="${data.actionsUrl}" target="_blank" rel="noopener">فتح صفحة التحميل في GitHub Actions</a>`, 'success', true);
+        } catch (err) { showStatus(urlStatusMsg, "خطأ في الاتصال بالسيرفر: " + err.message, "error"); }
+    });
+</script>
+</body>
+</html>
