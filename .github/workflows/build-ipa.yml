@@ -15,6 +15,10 @@ on:
         description: 'Target HTTPS URL'
         required: true
         default: 'https://example.com'
+      version_name:
+        description: 'App Version'
+        required: false
+        default: '1.0.0'
       icon_base64:
         description: 'Optional PNG Base64 Icon'
         required: false
