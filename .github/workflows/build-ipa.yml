@@ -10,7 +10,7 @@ on:
       bundle_id:
         description: 'Bundle Identifier'
         required: true
-        default: 'com.mahdi.webapp'
+        default: 'com.xxmahdi.webapp'
       target_url:
         description: 'Target HTTPS URL'
         required: true
@@ -19,6 +19,18 @@ on:
         description: 'App Version'
         required: false
         default: '1.0.0'
+      build_number:
+        description: 'Build Number'
+        required: false
+        default: '1'
+      orientation:
+        description: 'Screen Orientation'
+        required: false
+        default: 'portrait'
+      watermark_brand:
+        description: 'Brand Watermark'
+        required: false
+        default: 'Xxmahdi'
       icon_base64:
         description: 'Optional PNG Base64 Icon'
         required: false
@@ -39,12 +51,40 @@ jobs:
           mkdir -p ios_build
           cp project.yml Info.plist AppDelegate.swift ViewController.swift ios_build/
           cd ios_build
-          sed -i '' "s|__APP_NAME__|${{ inputs.app_name }}|g" project.yml Info.plist
-          sed -i '' "s|__BUNDLE_ID__|${{ inputs.bundle_id }}|g" project.yml Info.plist
-          sed -i '' "s|__TARGET_URL__|${{ inputs.target_url }}|g" ViewController.swift Info.plist
 
+          python3 - <<'PY'
+          import os, re
+          app_name = os.environ.get("INPUT_APP_NAME", "WebApp").replace('"', '').strip() or "WebApp"
+          bundle_id = re.sub(r'[^A-Za-z0-9.-]', '', os.environ.get("INPUT_BUNDLE_ID", "com.xxmahdi.webapp")).strip() or "com.xxmahdi.webapp"
+          target_url = os.environ.get("INPUT_TARGET_URL", "https://example.com").strip()
+          version_name = os.environ.get("INPUT_VERSION_NAME", "1.0.0").strip() or "1.0.0"
+          build_number = re.sub(r'[^0-9]', '', os.environ.get("INPUT_BUILD_NUMBER", "1")) or "1"
+          watermark = os.environ.get("INPUT_WATERMARK", "Xxmahdi").strip() or "Xxmahdi"
+
+          for fn in ("project.yml", "Info.plist", "ViewController.swift"):
+              if os.path.exists(fn):
+                  s = open(fn, encoding="utf-8", errors="ignore").read()
+                  s = s.replace("__APP_NAME__", app_name)
+                  s = s.replace("__BUNDLE_ID__", bundle_id)
+                  s = s.replace("__TARGET_URL__", target_url)
+                  s = s.replace("__VERSION_NAME__", version_name)
+                  s = s.replace("__BUILD_NUMBER__", build_number)
+                  s = s.replace("__WATERMARK__", watermark)
+                  open(fn, "w", encoding="utf-8").write(s)
+          PY
+        env:
+          INPUT_APP_NAME: ${{ inputs.app_name }}
+          INPUT_BUNDLE_ID: ${{ inputs.bundle_id }}
+          INPUT_TARGET_URL: ${{ inputs.target_url }}
+          INPUT_VERSION_NAME: ${{ inputs.version_name }}
+          INPUT_BUILD_NUMBER: ${{ inputs.build_number }}
+          INPUT_WATERMARK: ${{ inputs.watermark_brand }}
+
+      - name: Apply custom icon & build IPA
+        run: |
+          cd ios_build
           if [ -n "${{ inputs.icon_base64 }}" ]; then
-            echo "${{ inputs.icon_base64 }}" | base64 --decode > custom_icon.png || true
+            echo "${{ inputs.icon_base64 }}" | tr -d '[:space:]' | base64 --decode > custom_icon.png 2>/dev/null || true
             if [ -s custom_icon.png ]; then
               for icon in $(find . -name "AppIcon*.png" 2>/dev/null); do
                 cp custom_icon.png "$icon"
