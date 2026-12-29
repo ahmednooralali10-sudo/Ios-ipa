@@ -1,59 +1,59 @@
-‏name: Build Signable IPA
+name: Build Signable IPA
 
-‏on:
-‏  workflow_dispatch:
-‏    inputs:
-‏      app_name:
-‏        description: 'App Display Name'
-‏        required: true
-‏        default: 'WebApp'
-‏      bundle_id:
-‏        description: 'Bundle Identifier'
-‏        required: true
-‏        default: 'com.mahdi.webapp'
-‏      target_url:
-‏        description: 'Target HTTPS URL'
-‏        required: true
-‏        default: 'https://example.com'
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'App Display Name'
+        required: true
+        default: 'WebApp'
+      bundle_id:
+        description: 'Bundle Identifier'
+        required: true
+        default: 'com.mahdi.webapp'
+      target_url:
+        description: 'Target HTTPS URL'
+        required: true
+        default: 'https://example.com'
 
-‏jobs:
-‏  build-ios:
-‏    runs-on: macos-latest
-‏    steps:
-‏      - name: Checkout repository
-‏        uses: actions/checkout@v4
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-‏      - name: Install XcodeGen
-‏        run: brew install xcodegen
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
-‏      - name: Prepare single-folder iOS build workspace
-‏        run: |
-‏          mkdir -p ios_build
-‏          cp project.yml Info.plist AppDelegate.swift ViewController.swift ios_build/
-‏          cd ios_build
-‏          sed -i '' "s|__APP_NAME__|${{ inputs.app_name }}|g" project.yml Info.plist
-‏          sed -i '' "s|__BUNDLE_ID__|${{ inputs.bundle_id }}|g" project.yml Info.plist
-‏          sed -i '' "s|__TARGET_URL__|${{ inputs.target_url }}|g" ViewController.swift Info.plist
-‏          xcodegen generate
-‏          xcodebuild clean build \
-‏            -project WebWrapper.xcodeproj \
-‏            -scheme WebWrapper \
-‏            -configuration Release \
-‏            -sdk iphoneos \
-‏            -derivedDataPath build \
-‏            CODE_SIGN_IDENTITY="" \
-‏            CODE_SIGNING_REQUIRED=NO \
-‏            CODE_SIGNING_ALLOWED=NO
+      - name: Prepare single-folder iOS build workspace
+        run: |
+          mkdir -p ios_build
+          cp project.yml Info.plist AppDelegate.swift ViewController.swift ios_build/
+          cd ios_build
+          sed -i '' "s|__APP_NAME__|${{ inputs.app_name }}|g" project.yml Info.plist
+          sed -i '' "s|__BUNDLE_ID__|${{ inputs.bundle_id }}|g" project.yml Info.plist
+          sed -i '' "s|__TARGET_URL__|${{ inputs.target_url }}|g" ViewController.swift Info.plist
+          xcodegen generate
+          xcodebuild clean build \
+            -project WebWrapper.xcodeproj \
+            -scheme WebWrapper \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
 
-‏      - name: Package Payload into IPA
-‏        run: |
-‏          mkdir -p out/Payload
-‏          cp -r ios_build/build/Build/Products/Release-iphoneos/*.app out/Payload/
-‏          cd out
-‏          zip -r "${{ inputs.app_name }}.ipa" Payload
+      - name: Package Payload into IPA
+        run: |
+          mkdir -p out/Payload
+          cp -r ios_build/build/Build/Products/Release-iphoneos/*.app out/Payload/
+          cd out
+          zip -r "App.ipa" Payload
 
-‏      - name: Upload IPA Artifact
-‏        uses: actions/upload-artifact@v4
-‏        with:
-‏          name: ${{ inputs.app_name }}-ipa
-‏          path: out/*.ipa
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.app_name }}-ipa
+          path: out/*.ipa
