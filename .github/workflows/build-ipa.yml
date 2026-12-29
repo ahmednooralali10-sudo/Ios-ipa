@@ -15,6 +15,10 @@ on:
         description: 'Target HTTPS URL'
         required: true
         default: 'https://example.com'
+      icon_base64:
+        description: 'Optional PNG Base64 Icon'
+        required: false
+        default: ''
 
 jobs:
   build-ios:
@@ -34,6 +38,17 @@ jobs:
           sed -i '' "s|__APP_NAME__|${{ inputs.app_name }}|g" project.yml Info.plist
           sed -i '' "s|__BUNDLE_ID__|${{ inputs.bundle_id }}|g" project.yml Info.plist
           sed -i '' "s|__TARGET_URL__|${{ inputs.target_url }}|g" ViewController.swift Info.plist
+
+          if [ -n "${{ inputs.icon_base64 }}" ]; then
+            echo "${{ inputs.icon_base64 }}" | base64 --decode > custom_icon.png || true
+            if [ -s custom_icon.png ]; then
+              for icon in $(find . -name "AppIcon*.png" 2>/dev/null); do
+                cp custom_icon.png "$icon"
+              done
+              cp custom_icon.png AppIcon60x60@2x.png
+            fi
+          fi
+
           xcodegen generate
           xcodebuild clean build \
             -project WebWrapper.xcodeproj \
@@ -50,7 +65,9 @@ jobs:
           mkdir -p out/Payload
           cp -r ios_build/build/Build/Products/Release-iphoneos/*.app out/Payload/
           cd out
-          zip -r "App.ipa" Payload
+          SAFE_NAME=$(echo "${{ inputs.app_name }}" | tr -cd '[:alnum:]_-')
+          [ -z "$SAFE_NAME" ] && SAFE_NAME="App"
+          zip -r "${SAFE_NAME}.ipa" Payload
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
