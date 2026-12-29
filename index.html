@@ -8,14 +8,14 @@
     <style>
         :root {
             --bg: #0f172a; --card: #1e293b; --accent: #3b82f6; --accent-hover: #2563eb;
-            --text: #f8fafc; --muted: #94a3b8; --border: #334155; --danger: #ef4444; --success: #10b981;
+            --text: #f8fafc; --muted: #94a3b8; --border: #334155; --danger: #ef4444; --success: #10b981; --warn: #f59e0b;
         }
         * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
         body { background: var(--bg); color: var(--text); margin: 0; padding: 20px; line-height: 1.6; }
-        .container { max-width: 920px; margin: 0 auto; }
+        .container { max-width: 980px; margin: 0 auto; }
         h1 { text-align: center; color: var(--accent); margin: 0 0 16px; font-size: 1.6rem; }
-        .tabs { display: flex; gap: 10px; margin-bottom: 18px; }
-        .tab-btn { flex: 1; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 12px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 18px; flex-wrap: wrap; }
+        .tab-btn { flex: 1 1 160px; background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 11px 12px; border-radius: 10px; cursor: pointer; font-weight: bold; }
         .tab-btn.active { background: var(--accent); border-color: var(--accent); }
         .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 22px; margin-bottom: 18px; }
         .hidden { display: none !important; }
@@ -26,34 +26,49 @@
         button { background: var(--accent); color: #fff; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: bold; }
         button:hover { background: var(--accent-hover); }
         button.success { background: var(--success); }
-        button.danger { background: var(--danger); padding: 5px 10px; font-size: 0.8rem; }
+        button.danger { background: var(--danger); padding: 6px 11px; font-size: 0.82rem; }
         button.secondary { background: var(--border); }
-        .file-explorer { max-height: 340px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); padding: 8px; }
+        button.warn { background: var(--warn); color: #0f172a; }
+        .file-explorer, .log-list { max-height: 380px; overflow-y: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); padding: 8px; }
         .file-item { display: flex; justify-content: space-between; align-items: center; padding: 8px; border-bottom: 1px solid var(--border); direction: ltr; text-align: left; font-size: 0.88rem; }
         .file-item:last-child { border-bottom: none; }
         .file-name { word-break: break-all; margin-right: 10px; }
         .file-actions { display: flex; gap: 6px; flex-shrink: 0; }
-        .status { padding: 12px; border-radius: 8px; margin-top: 12px; text-align: center; font-size: 0.9rem; }
+        .status { padding: 12px; border-radius: 8px; margin-top: 12px; text-align: center; font-size: 0.9rem; word-break: break-word; }
         .status a { color: #93c5fd; font-weight: bold; }
         .status.info { background: rgba(59,130,246,0.2); border: 1px solid var(--accent); }
         .status.success { background: rgba(16,185,129,0.2); border: 1px solid var(--success); }
         .status.error { background: rgba(239,68,68,0.2); border: 1px solid var(--danger); }
+        .details-box { margin-top: 10px; padding: 10px; border-radius: 8px; background: #020617; border: 1px solid var(--border); font-family: monospace; font-size: 0.8rem; direction: ltr; text-align: left; white-space: pre-wrap; max-height: 180px; overflow-y: auto; }
         .note { color: var(--muted); font-size: 0.84rem; margin-top: 6px; }
         .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.75); display: flex; justify-content: center; align-items: center; padding: 18px; z-index: 100; }
         .modal-content { background: var(--card); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 680px; padding: 20px; }
         textarea { height: 280px; font-family: monospace; direction: ltr; text-align: left; }
         .platform-box { border: 1px solid var(--border); border-radius: 10px; padding: 14px; background: var(--bg); margin-top: 12px; font-size: 0.9rem; }
+        .log-entry { border-bottom: 1px solid var(--border); padding: 10px; font-size: 0.85rem; }
+        .log-entry:last-child { border-bottom: none; }
+        .log-meta { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
+        .badge { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: bold; }
+        .badge.info { background: rgba(59,130,246,0.25); color: #93c5fd; }
+        .badge.success { background: rgba(16,185,129,0.25); color: #6ee7b7; }
+        .badge.error { background: rgba(239,68,68,0.25); color: #fca5a5; }
+        .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+        .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
     </style>
 </head>
 <body>
 <div class="container">
-    <h1>🛠️ محرر IPA ومحول الروابط</h1>
+    <h1>🛠️ IPA Studio | محرر IPA ومحول الروابط</h1>
 
-    <div class="tabs">
-        <button class="tab-btn active" id="tabEditorBtn" type="button">تعديل ملف IPA</button>
-        <button class="tab-btn" id="tabUrlBtn" type="button">بناء IPA حقيقي من رابط</button>
+    <div class="tabs" role="tablist">
+        <button class="tab-btn active" data-page="pageEditor" type="button">تعديل IPA</button>
+        <button class="tab-btn" data-page="pageUrlToIpa" type="button">بناء IPA من رابط</button>
+        <button class="tab-btn" data-page="pageLog" type="button">سجل LOG <span id="logCountBadge">(0)</span></button>
+        <button class="tab-btn" data-page="pageDiagnostics" type="button">الفحص والربط</button>
+        <button class="tab-btn" data-page="pageSigning" type="button">التوقيع</button>
     </div>
 
+    <!-- صفحة 1: تعديل ملف IPA -->
     <section id="pageEditor">
         <div class="card">
             <div class="upload-box" id="dropZone">
@@ -98,6 +113,7 @@
         </div>
     </section>
 
+    <!-- صفحة 2: بناء IPA من رابط -->
     <section id="pageUrlToIpa" class="hidden">
         <div class="card">
             <h3>تحويل رابط موقع إلى تطبيق IPA قابل للتوقيع</h3>
@@ -114,6 +130,7 @@
             <div class="form-group">
                 <label>Bundle ID / Package Name:</label>
                 <input type="text" id="bundleIdInput" value="com.mahdi.webapp" style="direction:ltr;">
+                <p class="note">استخدم حروفاً إنجليزية صغيرة وأرقاماً ونقاطاً فقط (مثال: com.mahdi.webapp).</p>
             </div>
             <div class="form-group">
                 <label>اختر المنصة المستهدفة:</label>
@@ -130,8 +147,64 @@
             <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
                 <button id="buildFromUrlBtn" class="success" type="button">🚀 إرسال طلب بناء IPA</button>
                 <button id="openUrlBtn" class="secondary" type="button">🔗 فتح الرابط</button>
+                <button id="goToLogBtn" class="secondary" type="button">📜 فتح صفحة LOG</button>
             </div>
             <div id="urlStatusMsg" class="status hidden"></div>
+            <div id="urlErrorDetails" class="details-box hidden"></div>
+        </div>
+    </section>
+
+    <!-- صفحة 3: سجل LOG -->
+    <section id="pageLog" class="hidden">
+        <div class="card">
+            <h3>📜 صفحة LOG — سجل العمليات والأخطاء</h3>
+            <div class="toolbar">
+                <select id="logFilterSelect" style="width:auto; min-width:150px;">
+                    <option value="all">كل السجلات</option>
+                    <option value="error">أخطاء فقط (422 / 404 / 500)</option>
+                    <option value="success">ناجحة فقط</option>
+                    <option value="info">معلومات</option>
+                </select>
+                <input type="text" id="logSearchInput" placeholder="ابحث في السجل..." style="flex:1; min-width:180px;">
+                <button id="copyLogsBtn" class="secondary" type="button">نسخ السجل</button>
+                <button id="exportLogsBtn" type="button">تصدير JSON</button>
+                <button id="clearLogsBtn" class="danger" type="button">مسح السجل</button>
+            </div>
+            <div class="log-list" id="logList"></div>
+        </div>
+    </section>
+
+    <!-- صفحة 4: الفحص والربط -->
+    <section id="pageDiagnostics" class="hidden">
+        <div class="card">
+            <h3>🩺 فحص الربط والمتغيرات</h3>
+            <div class="toolbar">
+                <button id="refreshHealthBtn" type="button">إعادة فحص /api/health</button>
+                <button id="validateInputsBtn" class="secondary" type="button">فحص قيم الحقول الحالية</button>
+            </div>
+            <div id="healthOutput" class="details-box">لم يتم الفحص بعد.</div>
+            <div class="grid-2" style="margin-top:14px;">
+                <div class="platform-box">
+                    <strong>المسار المطلوب للـ Workflow:</strong><br>
+                    <code>.github/workflows/build-ipa.yml</code>
+                </div>
+                <div class="platform-box">
+                    <strong>مفاتيح inputs المتوقعة:</strong><br>
+                    <code>app_name</code>, <code>bundle_id</code>, <code>target_url</code>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- صفحة 5: التوقيع -->
+    <section id="pageSigning" class="hidden">
+        <div class="card">
+            <h3>📲 دليل التوقيع والتثبيت</h3>
+            <ol>
+                <li>بعد نجاح البناء في GitHub Actions، افتح تبويب <strong>Actions</strong> وحمّل ملف الـ Artifact (<code>.ipa</code>).</li>
+                <li>ثبّت الملف عبر <strong>ESign</strong> أو <strong>Feather</strong> أو <strong>Sideloadly</strong> باستخدام شهادة التوقيع المناسبة.</li>
+                <li>إذا واجهت <code>422</code>، راجع صفحة <strong>LOG</strong> وانسخ تفاصيل الخطأ لمطابقة <code>inputs</code> أو <code>GITHUB_BRANCH</code>.</li>
+            </ol>
         </div>
     </section>
 </div>
@@ -148,24 +221,119 @@
 </div>
 
 <script>
-    const tabEditorBtn = document.getElementById('tabEditorBtn');
-    const tabUrlBtn = document.getElementById('tabUrlBtn');
-    const pageEditor = document.getElementById('pageEditor');
-    const pageUrlToIpa = document.getElementById('pageUrlToIpa');
+    const LOG_STORAGE_KEY = 'ipa_studio_logs_v1';
+    const pages = ['pageEditor', 'pageUrlToIpa', 'pageLog', 'pageDiagnostics', 'pageSigning'];
+    const tabBtns = Array.from(document.querySelectorAll('.tab-btn'));
 
-    tabEditorBtn.onclick = () => {
-        tabEditorBtn.classList.add('active'); tabUrlBtn.classList.remove('active');
-        pageEditor.classList.remove('hidden'); pageUrlToIpa.classList.add('hidden');
-    };
-    tabUrlBtn.onclick = () => {
-        tabUrlBtn.classList.add('active'); tabEditorBtn.classList.remove('active');
-        pageUrlToIpa.classList.remove('hidden'); pageEditor.classList.add('hidden');
-        checkBackend();
-    };
+    function switchPage(pageId) {
+        pages.forEach(id => document.getElementById(id).classList.toggle('hidden', id !== pageId));
+        tabBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.page === pageId));
+        if (pageId === 'pageUrlToIpa') checkBackend();
+        if (pageId === 'pageLog') renderLogs();
+    }
+
+    tabBtns.forEach(btn => btn.addEventListener('click', () => switchPage(btn.dataset.page)));
+    document.getElementById('goToLogBtn').addEventListener('click', () => switchPage('pageLog'));
+
+    function loadLogs() {
+        try { return JSON.parse(localStorage.getItem(LOG_STORAGE_KEY) || '[]'); }
+        catch { return []; }
+    }
+
+    function saveLogs(logs) {
+        localStorage.setItem(LOG_STORAGE_KEY, JSON.stringify(logs.slice(0, 200)));
+        updateLogBadge();
+    }
+
+    function addLog(type, title, details = '') {
+        const logs = loadLogs();
+        logs.unshift({
+            id: Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            time: new Date().toLocaleString('ar-SA'),
+            type,
+            title,
+            details: typeof details === 'string' ? details : JSON.stringify(details, null, 2)
+        });
+        saveLogs(logs);
+        if (!document.getElementById('pageLog').classList.contains('hidden')) renderLogs();
+    }
+
+    function updateLogBadge() {
+        document.getElementById('logCountBadge').textContent = `(${loadLogs().length})`;
+    }
+
+    function renderLogs() {
+        const filter = document.getElementById('logFilterSelect').value;
+        const q = document.getElementById('logSearchInput').value.trim().toLowerCase();
+        const container = document.getElementById('logList');
+        const logs = loadLogs().filter(item => {
+            const matchType = filter === 'all' || item.type === filter;
+            const matchText = !q || `${item.title} ${item.details} ${item.time}`.toLowerCase().includes(q);
+            return matchType && matchText;
+        });
+
+        if (!logs.length) {
+            container.innerHTML = "<p style='text-align:center;color:var(--muted)'>لا توجد سجلات مطابقة.</p>";
+            return;
+        }
+
+        container.innerHTML = '';
+        logs.forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'log-entry';
+            const meta = document.createElement('div');
+            meta.className = 'log-meta';
+            const badge = document.createElement('span');
+            badge.className = `badge ${item.type}`;
+            badge.textContent = item.type.toUpperCase();
+            const title = document.createElement('strong');
+            title.textContent = item.title;
+            const time = document.createElement('span');
+            time.className = 'note';
+            time.textContent = item.time;
+            meta.append(badge, title, time);
+            row.appendChild(meta);
+            if (item.details) {
+                const pre = document.createElement('div');
+                pre.className = 'details-box';
+                pre.textContent = item.details;
+                row.appendChild(pre);
+            }
+            container.appendChild(row);
+        });
+    }
+
+    document.getElementById('logFilterSelect').addEventListener('change', renderLogs);
+    document.getElementById('logSearchInput').addEventListener('input', renderLogs);
+    document.getElementById('clearLogsBtn').addEventListener('click', () => {
+        localStorage.removeItem(LOG_STORAGE_KEY);
+        updateLogBadge();
+        renderLogs();
+    });
+    document.getElementById('copyLogsBtn').addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(JSON.stringify(loadLogs(), null, 2));
+            addLog('info', 'تم نسخ السجل إلى الحافظة');
+        } catch {
+            addLog('error', 'تعذر النسخ التلقائي للحافظة');
+        }
+    });
+    document.getElementById('exportLogsBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(loadLogs(), null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ipa_studio_logs_${Date.now()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
 
     function showStatus(el, msg, type = 'info', isHtml = false) {
         if (isHtml) el.innerHTML = msg; else el.textContent = msg;
-        el.className = `status ${type}`; el.classList.remove('hidden');
+        el.className = `status ${type}`;
+        el.classList.remove('hidden');
     }
 
     function normalizeUrl(raw) {
@@ -175,18 +343,43 @@
         return u;
     }
 
+    function sanitizeBundleId(raw) {
+        return String(raw || '').trim().replace(/[^a-zA-Z0-9.-]/g, '');
+    }
+
     async function checkBackend() {
         const badge = document.getElementById('backendBadge');
+        const healthOut = document.getElementById('healthOutput');
         try {
             const res = await fetch('/api/health');
             const data = await res.json();
-            if (data.githubConfigured) showStatus(badge, `متصل بسيرفر البناء: ${data.repo}`, 'success');
-            else showStatus(badge, 'السيرفر يعمل، لكن متغيرات GitHub غير مضبوطة بعد على Render.', 'error');
-        } catch {
+            healthOut.textContent = JSON.stringify(data, null, 2);
+            if (data.githubConfigured) {
+                showStatus(badge, `متصل بسيرفر البناء: ${data.repo}`, 'success');
+                addLog('success', 'فحص /api/health ناجح', data);
+            } else {
+                showStatus(badge, 'السيرفر يعمل، لكن متغيرات GitHub غير مضبوطة بعد على Render.', 'error');
+                addLog('error', 'متغيرات GitHub غير مكتملة في /api/health', data);
+            }
+        } catch (err) {
             showStatus(badge, 'تعذر الوصول إلى API السيرفر.', 'error');
+            healthOut.textContent = err.message;
+            addLog('error', 'فشل الاتصال بـ /api/health', err.message);
         }
     }
 
+    document.getElementById('refreshHealthBtn').addEventListener('click', checkBackend);
+    document.getElementById('validateInputsBtn').addEventListener('click', () => {
+        const url = normalizeUrl(document.getElementById('hostedUrlInput').value);
+        const appName = document.getElementById('urlAppNameInput').value.trim() || 'WebApp';
+        const bundleId = sanitizeBundleId(document.getElementById('bundleIdInput').value);
+        const validBundle = /^[a-zA-Z0-9-]+(\.[a-zA-Z0-9-]+)+$/.test(bundleId);
+        const report = { url, appName, bundleId, validBundle };
+        document.getElementById('healthOutput').textContent = JSON.stringify(report, null, 2);
+        addLog(validBundle && url ? 'info' : 'error', 'فحص مدخلات البناء', report);
+    });
+
+    // محرر IPA
     let zipInstance = null, originalFileName = "app_modified.ipa", appFolderPath = "", currentEditingPath = "";
     const dropZone = document.getElementById('dropZone'), ipaInput = document.getElementById('ipaInput');
     const statusMsg = document.getElementById('statusMsg'), editorSection = document.getElementById('editorSection');
@@ -204,6 +397,7 @@
     async function handleFile(file) {
         originalFileName = file.name.replace(/\.[^/.]+$/, "") + "_modified.ipa";
         showStatus(statusMsg, "جاري فك ضغط الملف...", "info");
+        addLog('info', 'فتح أرشيف IPA/ZIP', file.name);
         try {
             zipInstance = await JSZip.loadAsync(await file.arrayBuffer());
             appFolderPath = "";
@@ -225,8 +419,10 @@
             }
             editorSection.classList.remove('hidden');
             renderFileList();
+            addLog('success', 'تم تحميل الأرشيف بنجاح', { file: file.name, appFolderPath });
         } catch (err) {
             showStatus(statusMsg, "تعذر قراءة الملف: " + err.message, "error");
+            addLog('error', 'فشل قراءة الأرشيف', err.message);
         }
     }
 
@@ -242,7 +438,7 @@
             const editBtn = document.createElement('button'); editBtn.textContent = "تعديل"; editBtn.style.padding = "5px 10px"; editBtn.style.fontSize = "0.8rem";
             editBtn.onclick = () => openEditor(path);
             const delBtn = document.createElement('button'); delBtn.textContent = "حذف"; delBtn.className = "danger";
-            delBtn.onclick = () => { zipInstance.remove(path); renderFileList(); };
+            delBtn.onclick = () => { zipInstance.remove(path); renderFileList(); addLog('info', 'حذف ملف من الأرشيف', path); };
             actions.append(editBtn, delBtn); row.append(name, actions); fileListEl.appendChild(row);
         });
     }
@@ -277,6 +473,7 @@
             else { zipInstance.file(appFolderPath + "AppIcon60x60@2x.png", buf); msgs.push("تمت إضافة الأيقونة."); }
         }
         showStatus(statusMsg, msgs.length ? msgs.join(" ") : "أدخل اسماً أو اختر صورة.", msgs.length ? "success" : "error");
+        addLog(msgs.length ? 'success' : 'error', 'تطبيق تعديلات سريعة', msgs.join(' | '));
         renderFileList();
     });
 
@@ -289,6 +486,7 @@
     document.getElementById('saveFileContentBtn').onclick = () => {
         zipInstance.file(currentEditingPath, modalTextarea.value); editModal.classList.add('hidden');
         showStatus(statusMsg, "تم حفظ التعديل داخل الأرشيف.", "success");
+        addLog('success', 'حفظ تعديل ملف داخلي', currentEditingPath);
     };
 
     document.getElementById('saveIpaBtn').addEventListener('click', async () => {
@@ -296,45 +494,82 @@
         showStatus(statusMsg, "جاري ضغط ملف IPA...", "info");
         try {
             const blob = await zipInstance.generateAsync({ type: "blob", compression: "DEFLATE", compressionOptions: { level: 6 } });
-            const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = originalFileName;
-            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = originalFileName;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
             showStatus(statusMsg, "تم تحميل الملف المعدل.", "success");
-        } catch (err) { showStatus(statusMsg, "فشل الضغط: " + err.message, "error"); }
+            addLog('success', 'تصدير IPA معدل', originalFileName);
+        } catch (err) {
+            showStatus(statusMsg, "فشل الضغط: " + err.message, "error");
+            addLog('error', 'فشل ضغط IPA', err.message);
+        }
     });
 
-    const platformSelect = document.getElementById('platformSelect'), platformDetails = document.getElementById('platformDetails'), urlStatusMsg = document.getElementById('urlStatusMsg');
+    // بناء IPA من رابط
+    const platformSelect = document.getElementById('platformSelect'), platformDetails = document.getElementById('platformDetails');
+    const urlStatusMsg = document.getElementById('urlStatusMsg'), urlErrorDetails = document.getElementById('urlErrorDetails');
+
     platformSelect.addEventListener('change', () => {
         platformDetails.innerHTML = platformSelect.value === 'android'
             ? '<strong>وضع Android:</strong> سيتم تنزيل ملف إعدادات JSON لربطه بأداة بناء APK.'
             : '<strong>وضع iOS (IPA حقيقي):</strong> يرسل السيرفر طلباً إلى <code>GitHub Actions (macos-latest)</code> لبناء ملف <code>.ipa</code> قابل للتوقيع.';
     });
+
     document.getElementById('openUrlBtn').addEventListener('click', () => {
         const u = normalizeUrl(document.getElementById('hostedUrlInput').value);
         if (!u) return showStatus(urlStatusMsg, "أدخل الرابط أولاً.", "error");
         window.open(u, "_blank", "noopener,noreferrer");
     });
+
     document.getElementById('buildFromUrlBtn').addEventListener('click', async () => {
         const url = normalizeUrl(document.getElementById('hostedUrlInput').value);
         const appName = document.getElementById('urlAppNameInput').value.trim() || 'WebApp';
-        const bundleId = document.getElementById('bundleIdInput').value.trim() || 'com.mahdi.webapp';
+        const bundleId = sanitizeBundleId(document.getElementById('bundleIdInput').value) || 'com.mahdi.webapp';
         const platform = platformSelect.value;
+
+        urlErrorDetails.classList.add('hidden');
         if (!url) return showStatus(urlStatusMsg, "يرجى إدخال الرابط.", "error");
+
+        const payload = { url, appName, bundleId, platform };
         showStatus(urlStatusMsg, "جاري إرسال طلب البناء...", "info");
+        addLog('info', 'إرسال طلب بناء IPA', payload);
+
         try {
             const res = await fetch('/api/build-ipa', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ url, appName, bundleId, platform })
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
             });
             const data = await res.json();
-            if (!res.ok) return showStatus(urlStatusMsg, data.error || 'حدث خطأ أثناء إرسال الطلب.', 'error');
+            if (!res.ok) {
+                const errMsg = data.error || `حدث خطأ أثناء إرسال الطلب (${res.status}).`;
+                showStatus(urlStatusMsg, errMsg, 'error');
+                if (data.details) {
+                    urlErrorDetails.textContent = typeof data.details === 'string' ? data.details : JSON.stringify(data.details, null, 2);
+                    urlErrorDetails.classList.remove('hidden');
+                }
+                addLog('error', `فشل بناء IPA (${res.status})`, { error: errMsg, details: data.details || data });
+                return;
+            }
             if (data.mode === 'android-config') {
                 const blob = new Blob([JSON.stringify(data.config, null, 2)], { type: 'application/json' });
-                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${appName}_android_config.json`; a.click();
+                const blobUrl = URL.createObjectURL(blob);
+                const a = document.createElement('a'); a.href = blobUrl; a.download = `${appName}_android_config.json`; a.click();
+                setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+                addLog('success', 'تنزيل إعدادات Android', data.config);
                 return showStatus(urlStatusMsg, data.message, 'info');
             }
+            addLog('success', 'تم إرسال طلب البناء إلى GitHub Actions', data);
             showStatus(urlStatusMsg, `${data.message}<br><a href="${data.actionsUrl}" target="_blank" rel="noopener">فتح صفحة التحميل في GitHub Actions</a>`, 'success', true);
-        } catch (err) { showStatus(urlStatusMsg, "خطأ في الاتصال بالسيرفر: " + err.message, "error"); }
+        } catch (err) {
+            showStatus(urlStatusMsg, "خطأ في الاتصال بالسيرفر: " + err.message, "error");
+            addLog('error', 'خطأ شبكة أثناء إرسال طلب البناء', err.message);
+        }
     });
+
+    updateLogBadge();
+    renderLogs();
 </script>
 </body>
 </html>
